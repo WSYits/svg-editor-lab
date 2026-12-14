@@ -1,6 +1,6 @@
 # CLI 框架度量
 
-仅统计 Git 提交。复算命令为 `node scripts/metrics.mjs 31e406e5ca1ed965e63d6202d9ebcf3f4519854b 5ade5d251f1118de61d703701e8202b1e0dccf04`。
+仅统计 Git 提交。复算命令为 `node scripts/metrics.mjs 31e406e5ca1ed965e63d6202d9ebcf3f4519854b 740c67a880544c78f6cd9d55ddaf0363192c98b2`。
 脚本 SHA-256 为 `8237c1604ff570d42219486809836695b316c82fba5399e3e11daf34e643e587`，Node v24.22.3，TypeScript 7.0.2。
 
 统计 src 与 plugins 的 .ts 文件，src/main.ts 和 src/host 为装配处，plugins 为插件，其他 src 为内核。
@@ -10,10 +10,10 @@ LOC 为非空物理行，含注释。圈复杂度 CC 按 TS AST 累加，每个�
 
 |范围|文件数 前→后|LOC 前→后|ΔLOC|CC 前→后|ΔCC|
 |---|---:|---:|---:|---:|---:|
-|内核|38→42|2098→2107|+9|721→750|+29|
-|装配处|1→6|12→286|+274|0→148|+148|
+|内核|38→43|2098→2157|+59|721→789|+68|
+|装配处|1→6|12→287|+275|0→148|+148|
 |插件|0→10|0→415|+415|0→125|+125|
-|CLI|39→58|2110→2808|+698|721→1023|+302|
+|CLI|39→59|2110→2859|+749|721→1062|+341|
 |VSCode|0→0|0→0|0|0→0|0|
 
 |文件|分类|职责|LOC 前→后|CC 前→后|ΔCC|
@@ -31,7 +31,7 @@ LOC 为非空物理行，含注释。圈复杂度 CC 按 TS AST 累加，每个�
 |src/application/CommandResult.ts|内核|编辑反馈|10→10|3→3|0|
 |src/application/DocumentIoResult.ts|内核|读写反馈|15→15|6→6|0|
 |src/application/EditRequests.ts|内核|构造编辑请求|0→27|0→10|+10|
-|src/application/EditorService.ts|内核|协调编辑、查询与 IO 事务|195→227|55→68|+13|
+|src/application/EditorService.ts|内核|协调编辑、查询与 IO 事务|195→228|55→68|+13|
 |src/application/EditorSession.ts|内核|隔离文档及保存路径|26→26|8→8|0|
 |src/application/HistoryManager.ts|内核|撤销与重做栈|61→61|22→22|0|
 |src/application/QueryView.ts|内核|只读查询投影|14→9|0→0|0|
@@ -44,12 +44,12 @@ LOC 为非空物理行，含注释。圈复杂度 CC 按 TS AST 累加，每个�
 |src/application/commands/GroupCommand.ts|内核|GroupCommand 编辑操作|16→17|2→4|+2|
 |src/application/commands/MoveCommand.ts|内核|MoveCommand 编辑操作|20→20|3→3|0|
 |src/application/commands/ScaleCommand.ts|内核|ScaleCommand 编辑操作|18→18|3→3|0|
-|src/application/commands/SetAttributeCommand.ts|内核|SetAttributeCommand 编辑操作|21→48|3→18|+15|
+|src/application/commands/SetAttributeCommand.ts|内核|SetAttributeCommand 编辑操作|21→49|3→18|+15|
 |src/application/commands/UngroupCommand.ts|内核|UngroupCommand 编辑操作|14→14|2→2|0|
 |src/application/decimal.ts|内核|解析十进制数|0→7|0→3|+3|
-|src/cli/CommandDispatcher.ts|内核|分词、命令门禁和分发|123→56|55→29|-26|
+|src/cli/CommandDispatcher.ts|内核|分词、命令门禁和分发|123→76|55→51|-4|
 |src/cli/CommandOutput.ts|内核|展示数据契约|12→13|0→0|0|
-|src/cli/Presenter.ts|内核|格式化输出与组合标签|61→79|40→50|+10|
+|src/cli/Presenter.ts|内核|格式化输出与组合标签|61→80|40→50|+10|
 |src/cli/Repl.ts|内核|终端会话循环|45→45|12→12|0|
 |src/cli/Tokenizer.ts|内核|命令词法分析|39→39|16→16|0|
 |src/domain/CircleShape.ts|内核|CircleShape 图形行为|50→0|9→0|-9|
@@ -60,8 +60,8 @@ LOC 为非空物理行，含注释。圈复杂度 CC 按 TS AST 累加，每个�
 |src/domain/PreservedAttributes.ts|内核|验证保留属性|64→64|45→45|0|
 |src/domain/RectShape.ts|内核|RectShape 图形行为|53→0|9→0|-9|
 |src/domain/Shape.ts|内核|图形与公共样式|69→69|24→24|0|
-|src/domain/ShapeFactory.ts|内核|图形描述与构造|78→43|29→22|-7|
-|src/domain/SvgDocument.ts|内核|画布与文档树|66→66|23→23|0|
+|src/domain/ShapeFactory.ts|内核|图形描述与构造|78→44|29→22|-7|
+|src/domain/SvgDocument.ts|内核|画布与文档树|66→80|23→36|+13|
 |src/domain/TextShape.ts|内核|TextShape 图形行为|55→0|11→0|-11|
 |src/domain/TreeOwnership.ts|内核|树归属与结构操作|239→263|103→116|+13|
 |src/extensions/AttributeHandler.ts|内核|AttributeHandler 扩展契约|0→14|0→0|0|
@@ -71,14 +71,15 @@ LOC 为非空物理行，含注释。圈复杂度 CC 按 TS AST 累加，每个�
 |src/extensions/ShapeProvider.ts|内核|ShapeProvider 扩展契约|0→50|0→0|0|
 |src/extensions/TreeDecorator.ts|内核|TreeDecorator 扩展契约|0→26|0→0|0|
 |src/extensions/index.ts|内核|公开 API|0→8|0→0|0|
+|src/extensions/synchronous.ts|内核|拒绝异步回调结果|0→8|0→3|+3|
 |src/host/PluginHost.ts|装配处|激活插件与发布注册表|0→32|0→11|+11|
 |src/host/PluginLoader.ts|装配处|解析清单与加载模块|0→100|0→36|+36|
 |src/host/PluginManifest.ts|装配处|比对贡献集合|0→33|0→23|+23|
-|src/host/RegistrationTransaction.ts|装配处|暂存及校验注册|0→85|0→70|+70|
+|src/host/RegistrationTransaction.ts|装配处|暂存及校验注册|0→86|0→70|+70|
 |src/host/defaults.ts|装配处|组装内置能力与选择加载模式|0→23|0→8|+8|
 |src/io/ConsoleTerminal.ts|内核|控制台适配|97→97|44→44|0|
 |src/io/FileStore.ts|内核|文件访问契约|6→6|0→0|0|
 |src/io/LocalFileStore.ts|内核|本地文件读写|107→107|33→33|0|
 |src/io/Terminal.ts|内核|终端契约|8→8|0→0|0|
 |src/main.ts|装配处|启动 CLI|12→13|0→0|0|
-|src/svg/SvgCodec.ts|内核|安全解析和序列化 SVG|269→322|113→146|+33|
+|src/svg/SvgCodec.ts|内核|安全解析和序列化 SVG|269→326|113→147|+34|
