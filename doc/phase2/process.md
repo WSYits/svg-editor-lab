@@ -176,3 +176,17 @@
 - A 仅新增插件运行代码并修改一个顶层装配文件（`src/host/defaults.ts`）。B 仅新增插件并修改 `plugins.config.json`，已有运行代码零修改。测试、文档及依赖元数据变化逐项说明。
 - 核对实际路径后，用 `git diff --exit-code C^ C -- src plugins ':(exclude)plugins/<新插件包>/**'` 检查既有运行代码，A 额外排除唯一获准的装配文件。内核、加载器、既有插件均须零差异，新增树标签时渲染器也须零差异。人工检查 `src/host/PluginLoader.ts` 无具体插件导入、映射或特判。
 - 同输入、插件集合及顺序、选项、初始文件和工作目录下，A/B 输出逐字节一致。禁用全部新增插件后继续对照 `final` 验证兼容性。
+
+## 13. T4 命令插件 stats（2026-12-14）
+
+- 起点 `2df8dad`，运行源码与 F 一致。独立包 `plugins/command-stats` 经公共 Command 接口注册。默认代码装配 A 和 `--config plugins.config.json` 装配 B 启用同一实现。A 可用 `--builtins` 仅装配内置能力，B 可按插件设置 `enabled: false`。无文档走原门禁，空画布输出 `(total 0, containers 0)`。
+- [专项测试](../../test/stats.test.ts) 验证容器能力、当前树 DFS 顺序、重排、历史及保存基线不变、help、独立禁用与 A/B 字节一致性。原进程测试用 `--builtins` 作为无可选插件的参照，避免启用后 help 多一行。兼容脚本使用禁用配置夹具，保留与 final 的完整比较，另比较启用后的 A/B。类型检查、构建和全量测试通过，744 通过，0 失败、0 跳过。`node scripts/check-phase1.mjs` 三组会话的 stdout 与 SVG 均通过比较。
+- OCP 工作区证据：`git diff --exit-code 740c67a -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/command-stats/**'` 返回 0。`git status --short -uall` 核对新增运行文件仅为新包的 StatsCommand.ts、index.ts 和 package.json。通用加载器、内核及已有插件无变化。
+- 从 `git archive 740c67a` 导出 src、plugins、package.json、tsconfig.json 及 plugins.config.json，复制为两份临时目录，各加入新包并分别覆盖下表单个文件。编译前用 `git diff --no-index --name-status` 分别对照 F，随后独立编译并运行同一会话，两个 stdout 均与工作区 A 的 965 字节逐字节一致。当前工作区同时包含两种接线，尚无接入提交，正式提交级差异待按第 12 节分别核验。
+
+|方式|新增文件|唯一修改文件|
+|---|---|---|
+|A|新包三文件|`src/host/defaults.ts`|
+|B|新包三文件|`plugins.config.json`|
+
+验证输入依次为 `help`、`init`、`stats`、`create g a`、`create g b in a`、`create circle c 0 0 3 in b`、`create rect r 0 0 2 2`、`stats`、`undo`、`stats`、`redo`、`stats`。本轮未接入 dir。

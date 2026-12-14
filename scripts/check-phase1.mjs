@@ -40,9 +40,10 @@ try {
       return { stdout, svg: readFileSync(file) };
     }
     const expected = session([join(root, 'dist/src/main.js')]);
-    assert.deepEqual(session([current]), expected);
-    assert.deepEqual(session([current, '--config', 'plugins.config.json']), expected);
-    console.log(`${lines.length} commands: final = A = B, ${expected.stdout.length} stdout bytes, ${expected.svg.length} SVG bytes`);
+    assert.deepEqual(session([current, '--builtins']), expected);
+    assert.deepEqual(session([current, '--config', 'test/fixtures/plugins-disabled.json']), expected);
+    assert.deepEqual(session([current]), session([current, '--config', 'plugins.config.json']));
+    console.log(`${lines.length} commands: final = A (off) = B (off), A (on) = B (on), ${expected.stdout.length} stdout bytes, ${expected.svg.length} SVG bytes`);
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

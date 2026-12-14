@@ -15,8 +15,8 @@ const entry = fileURLToPath(new URL('../src/main.js', import.meta.url));
 function directory(t: { after(fn: () => void): void }): string {
   const path = fs.mkdtempSync(join(tmpdir(), 'svg-cli-process-')); t.after(() => fs.rmSync(path, { recursive: true, force: true })); return path;
 }
-function run(lines: readonly string[], newline = true) {
-  const result = spawnSync(process.execPath, [entry], { input: lines.join('\n') + (newline ? '\n' : ''), encoding: 'utf8', timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
+function run(lines: readonly string[], newline = true, args: readonly string[] = []) {
+  const result = spawnSync(process.execPath, [entry, ...args], { input: lines.join('\n') + (newline ? '\n' : ''), encoding: 'utf8', timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
   assert.equal(result.error, undefined); assert.equal(result.signal, null); assert.equal(result.status, 0); assert.equal(result.stderr, ''); return result.stdout;
 }
 function tree(doc: SvgDocument): unknown {
@@ -179,7 +179,7 @@ test('configured startup keeps builtins and resolves optional plugins relative t
     assert.equal(result.status, 0);
     return result;
   };
-  const expected = run(lines);
+  const expected = run(lines, true, ['--builtins']);
   assert.match(expected, /unknown command: probe/);
   const missing = configured();
   assert.equal(missing.stderr.trim(), 'error: invalid plugin config');

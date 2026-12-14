@@ -1,0 +1,5 @@
+{
+  "plugins": [
+    { "module": "../../plugins/command-stats", "enabled": false }
+  ]
+}
