@@ -1,3 +1,4 @@
+import { synchronous } from '../extensions/synchronous.js';
 import type { TreeDecorator, TreeNodeView, TreeDecorationContext } from '../extensions/TreeDecorator.js';
 import type { DocumentIoResult } from '../application/DocumentIoResult.js';
 import type { CommandOutput } from './CommandOutput.js';
@@ -42,7 +43,7 @@ export class Presenter {
     let suffix = '';
     for (const decorator of this.decorators) {
       try {
-        const label = decorator.decorate(node, context);
+        const label = synchronous(decorator.decorate(node, context));
         if (label === undefined || label === '') continue;
         if (typeof label !== 'string' || this.#singleLine(label) !== label) throw new Error('invalid tree label');
         suffix += ' ' + label;

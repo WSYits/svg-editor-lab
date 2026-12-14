@@ -1,3 +1,4 @@
+import { synchronous } from '../extensions/synchronous.js';
 import type { EditorService } from '../application/EditorService.js';
 import { EditRequests } from '../application/EditRequests.js';
 import type { CommandContext, DocumentRequest } from '../extensions/Command.js';
@@ -35,11 +36,31 @@ export class CommandDispatcher {
     }
     const args = Object.freeze(tokens.slice(1));
     if (args.length < command.minArgs || args.length > command.maxArgs) throw new Error(`usage: ${command.syntax}`);
-    const result = command.execute(args, this.#context);
-    if ('kind' in result) return Object.freeze(result);
+    const result = synchronous(command.execute(args, this.#context));
+    if (!result || typeof result !== 'object') throw new Error('invalid command result');
+    if ('kind' in result) {
+      if (!this.#validOutput(result)) throw new Error('invalid command result');
+      return Object.freeze(result);
+    }
     if ('operation' in result) return this.#document(result);
     if (typeof result.execute !== 'function') throw new Error('invalid command result');
     return this.#summary(this.service.execute(result));
+  }
+
+  // Reject malformed plugin data before REPL presentation (a fatal IO boundary).
+  #validOutput(output: CommandOutput): boolean {
+    const lines = (data: unknown) => Array.isArray(data) && Array.from(data).every(line => typeof line === 'string');
+    switch (output.kind) {
+      case 'empty': return true;
+      case 'lines': case 'help': return lines(output.value);
+      case 'summary': return typeof output.value?.summary === 'string';
+      case 'io': return typeof output.value?.summary === 'string' && lines(output.value.warnings);
+      case 'canvas': return Number.isFinite(output.value?.width) && Number.isFinite(output.value?.height);
+      case 'tree': return !!output.value?.context?.current && Array.isArray(output.value.roots);
+      case 'shape': return typeof output.value?.displayType === 'string' && typeof output.value.id === 'string' &&
+        !!output.value.attributes && (output.value.parentId === undefined || typeof output.value.parentDisplayType === 'string');
+      default: return false;
+    }
   }
 
   getHelpSyntaxes(): readonly string[] {

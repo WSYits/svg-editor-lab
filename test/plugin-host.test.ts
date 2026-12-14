@@ -131,3 +131,16 @@ test('activation throw, invalid contribution and async activation all discard st
   assert.deepEqual(errors, ['bad option', 'invalid command', 'activation must be synchronous and return void']
     .map(reason => 'error: plugin failed to activate: demo (' + reason + ')'));
 });
+
+test('a rejected asynchronous provider description rolls back earlier registrations', () => {
+  const { host, errors, activate } = fixture();
+  const before = host.registry;
+  activate({ decorators: ['x'], shapes: ['probe'] }, c => {
+    c.registerDecorator(new TestDecorator('x'));
+    const provider = new TestProvider();
+    Object.assign(provider, { async describeSvg() { throw new Error('late failure'); } });
+    c.registerShape(provider);
+  });
+  assert.equal(host.registry, before);
+  assert.match(errors.join(''), /plugin callback must be synchronous/);
+});

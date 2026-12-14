@@ -108,3 +108,40 @@ test('a conflicting base provider fails during registration before codec constru
   assert.equal(host.registry, before);
   assert.doesNotThrow(() => new EditorService(host.registry));
 });
+
+test('snapshot rejects a nested plugin clone that silently downgrades the domain type', async () => {
+  const { service, run } = await fixture();
+  run('create g parent');
+  run('create anchored n in parent');
+  const doc = service.getDocumentSnapshot()!;
+  const node = doc.findById('n')!;
+  node.clone = () => builtins.get('shapes', 'g')!.create({ type: 'g', id: 'n', attributes: {} },
+    { create: () => assert.fail() }).shape;
+  assert.throws(() => doc.clone(), /invalid shape clone: n/);
+});
+
+test('SVG recognition rejects non-boolean plugin matches instead of capturing ordinary groups', () => {
+  const provider = new AnchorProvider();
+  Object.assign(provider, { matchesSvg: () => 'false' });
+  const codec = new SvgCodec([...builtins.all('shapes'), provider]);
+  assert.throws(() => codec.decode('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><g id="n"><g id="n-anchor"/></g></svg>'),
+    /invalid SVG match/);
+});
+
+test('plugin clone dropping metadata or styles cannot publish a lossy edit', async () => {
+  const { run, service } = await fixture();
+  run('create anchored n');
+  const before = service.getDocument();
+  const history = service.getHistoryStatus();
+  for (const metadata of [true, false]) {
+    assert.throws(() => service.execute({ execute(candidate) {
+      const node = candidate.findById('n')!;
+      if (metadata) node.setPreservedAttributes({ 'data-safe': 'keep' });
+      else node.setAttribute('fill', 'red');
+      node.clone = () => new Anchored(node.id, node.children.map(child => child.clone()));
+      return { summary: 'changed' };
+    } }), /invalid shape clone: n/);
+    assert.deepEqual(service.getDocument(), before);
+    assert.deepEqual(service.getHistoryStatus(), history);
+  }
+});

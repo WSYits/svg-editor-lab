@@ -1,3 +1,4 @@
+import { synchronous } from '../extensions/synchronous.js';
 import type { Plugin, PluginContext } from '../extensions/Plugin.js';
 import type { Registration, Registry } from '../extensions/Registry.js';
 import { validName, type PluginManifest } from './PluginManifest.js';
@@ -60,8 +61,8 @@ export class RegistrationTransaction {
           typeof item.matchesSvg !== 'function' || typeof item.toSvg !== 'function' || typeof item.fromSvg !== 'function') {
           throw new Error('invalid shape provider');
         }
-        const svg = item.describeSvg();
-        const { parameters } = item.describeCreation();
+        const svg = synchronous(item.describeSvg());
+        const { parameters } = synchronous(item.describeCreation());
         if (!validName(svg.tag) || !['base', 'extension'].includes(svg.priority) ||
           !['container', 'text', 'empty'].includes(svg.content) || !Array.isArray(svg.numericAttributes) ||
           !svg.numericAttributes.every(validName) || !Array.isArray(parameters) ||
@@ -71,7 +72,7 @@ export class RegistrationTransaction {
         }
         // Once the built-in XML vocabulary is installed, extensions must
         // encode through it so files remain readable without the plugin.
-        const bases = this.#base.all('shapes').map(p => p.describeSvg()).filter(d => d.priority === 'base');
+        const bases = this.#base.all('shapes').map(p => synchronous(p.describeSvg())).filter(d => d.priority === 'base');
         if (bases.length && (svg.priority === 'base' || item.defaultGroup ||
           !bases.some(d => d.tag === svg.tag && d.content === svg.content))) {
           throw new Error('incompatible SVG description');

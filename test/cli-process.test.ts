@@ -195,3 +195,26 @@ test('configured startup keeps builtins and resolves optional plugins relative t
   assert.match(enabled.stdout, /^probe$/mu);
   assert.match(enabled.stdout, /loaded\n1\n$/u);
 });
+
+test('malformed plugin output and rejected asynchronous callbacks do not terminate the CLI', t => {
+  const dir = directory(t);
+  const config = join(dir, 'config.json');
+  fs.writeFileSync(config, JSON.stringify({ plugins: [{ module: './entry.mjs' }] }));
+  fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'bad', contributes: {
+    commands: ['bad'], decorators: ['async'], attributes: ['async'],
+  } }));
+  fs.writeFileSync(join(dir, 'entry.mjs'), `export default { activate(c) {
+    c.registerCommand({ name:'bad', syntax:'bad', minArgs:0, maxArgs:0, requiresDocument:false,
+      execute(){ return {kind:'lines', value:[1]} } });
+    c.registerDecorator({ name:'async', async decorate(){ throw Error('later') } });
+    c.registerAttribute({ name:'async', handles(){return true}, async apply(){ throw Error('later') } });
+  }}`);
+  const result = spawnSync(process.execPath, [entry, '--config', config], {
+    input: 'bad\ninit\ncreate g a\nset a fill red\ntree\ncanvas\n', encoding: 'utf8', timeout: 10000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /error: invalid command result/);
+  assert.match(result.stdout, /error: .*synchronous/);
+  assert.match(result.stdout, /g#a\ncanvas 800x600\n$/);
+  assert.equal(result.stderr, 'error: tree decorator failed: async\n'.repeat(2));
+});

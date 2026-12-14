@@ -1,3 +1,4 @@
+import { synchronous } from '../../extensions/synchronous.js';
 import type { AttributeValue } from '../../domain/Shape.js';
 import type { SvgDocument } from '../../domain/SvgDocument.js';
 import { CommandResult } from '../CommandResult.js';
@@ -25,7 +26,7 @@ export class SetAttributeCommand extends Command {
       if (context.handlers.length) {
         const view = context.view(shape);
         const matches = context.handlers.filter(handler => {
-          const hit = handler.handles(view, name);
+          const hit = synchronous(handler.handles(view, name));
           if (typeof hit !== 'boolean') throw new Error('invalid attribute match');
           return hit;
         });
@@ -37,7 +38,7 @@ export class SetAttributeCommand extends Command {
           const scope = Object.freeze({
             findShape: (id: string) => allowed.has(id) ? candidate.findById(id) : undefined,
           });
-          const result = matches[0].apply(scope, shape.id, name, String(value));
+          const result = synchronous(matches[0].apply(scope, shape.id, name, String(value)));
           if (!result || typeof result !== 'object' || 'then' in result) throw new Error('invalid attribute result');
           return new CommandResult(result.summary ?? `${shape.type}#${shape.id} updated: ${name}=${value}`);
         }

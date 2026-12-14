@@ -1,3 +1,4 @@
+import { synchronous } from '../extensions/synchronous.js';
 import { Command } from './commands/Command.js';
 import type { Shape } from '../domain/Shape.js';
 import type { AttributeKind, CreationDescription } from '../domain/ShapeFactory.js';
@@ -189,7 +190,7 @@ export class EditorService {
           shapes: this.#codec.shapes, handlers: this.registry.all('attributes'),
           view: shape => this.#project(shape, candidate.parentOf(shape.id)),
         })
-        : command.execute(Object.freeze({ findById: (id: string) => candidate.findById(id) }));
+        : synchronous(command.execute(Object.freeze({ findById: (id: string) => candidate.findById(id) })));
       const result = new CommandResult(output.summary);
       const history = previous.recordEdit(this.#snapshot(current));
       const session = new EditorSession(candidate, current.defaultSavePath);

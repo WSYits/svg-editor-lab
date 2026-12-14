@@ -1,3 +1,4 @@
+import { synchronous } from '../extensions/synchronous.js';
 import { createRequire } from 'node:module';
 import { SvgDocument } from '../domain/SvgDocument.js';
 import { ShapeFactory } from '../domain/ShapeFactory.js';
@@ -60,7 +61,7 @@ export class SvgCodec {
     this.#providers = Object.freeze([...providers]);
     this.shapes = new ShapeFactory(this.#providers);
     for (const provider of providers) {
-      const info = provider.describeSvg();
+      const info = synchronous(provider.describeSvg());
       if (info.priority !== 'base') continue;
       if (this.#base.has(info.tag)) throw new Error(`ambiguous SVG provider: ${info.tag}`);
       this.#base.set(info.tag, info);
@@ -82,8 +83,11 @@ export class SvgCodec {
   #match(element: SvgElementView): ShapeProvider {
     for (const level of ['extension', 'base']) {
       const matches = this.#providers.filter(provider => {
-        const info = provider.describeSvg();
-        return info.tag === element.tag && info.priority === level && provider.matchesSvg(element);
+        const info = synchronous(provider.describeSvg());
+        if (info.tag !== element.tag || info.priority !== level) return false;
+        const match = synchronous(provider.matchesSvg(element));
+        if (typeof match !== 'boolean') throw new Error(`invalid SVG match: ${provider.type}`);
+        return match;
       });
       if (matches.length > 1) throw new Error(`ambiguous SVG provider: ${element.tag}`);
       if (matches[0]) return matches[0];
@@ -160,7 +164,7 @@ export class SvgCodec {
         ...(description.content === 'text' ? { text: node.text } : {}) });
       const provider = this.#match(view);
       const children = Object.freeze(node.children.map(build));
-      const shape = provider.fromSvg(view, children, this.shapes.context);
+      const shape = synchronous(provider.fromSvg(view, children, this.shapes.context));
       if (!(shape instanceof Shape) || shape.id !== id || shape.type !== provider.type ||
         shape.children.length !== children.length || children.some((child, i) => shape.children[i] !== child)) {
         throw new Error(`invalid SVG provider result: ${provider.type}`);
@@ -188,9 +192,9 @@ export class SvgCodec {
       if (++nodes > this.#maxNodes) throw new Error('SVG node limit exceeded');
       if (depth > this.#maxDepth) throw new Error('SVG depth limit exceeded');
       const provider = this.shapes.provider(shape.type);
-      const { tag, attributes: fields, text } = provider.toSvg(shape);
+      const { tag, attributes: fields, text } = synchronous(provider.toSvg(shape));
       const description = this.#description(tag);
-      if (tag !== provider.describeSvg().tag || (description.content === 'text' ? typeof text !== 'string' : text !== undefined)) {
+      if (tag !== synchronous(provider.describeSvg()).tag || (description.content === 'text' ? typeof text !== 'string' : text !== undefined)) {
         throw new Error(`invalid SVG content: ${shape.type}`);
       }
       this.#id(shape.id);

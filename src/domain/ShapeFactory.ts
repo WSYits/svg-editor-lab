@@ -1,3 +1,4 @@
+import { synchronous } from '../extensions/synchronous.js';
 import { Shape, type AttributeValue } from './Shape.js';
 import { ContainerShape } from './ContainerShape.js';
 import type { AttributeKind, ShapeCreationContext, ShapeCreationRequest, ShapeCreationResult,
@@ -22,10 +23,10 @@ export class ShapeFactory {
     return provider;
   }
 
-  describe(type: string) { return this.provider(type).describeCreation(); }
+  describe(type: string) { return synchronous(this.provider(type).describeCreation()); }
 
   attributeKind(type: string, attribute: string): AttributeKind {
-    const kind = this.provider(type).editableKind(attribute);
+    const kind = synchronous(this.provider(type).editableKind(attribute));
     if (kind !== 'number' && kind !== 'string') throw new Error(`unknown attribute: ${attribute}`);
     return kind;
   }
@@ -36,7 +37,7 @@ export class ShapeFactory {
 
   build(request: ShapeCreationRequest): ShapeCreationResult {
     const { type, id, attributes } = request;
-    const result = this.provider(type).create(Object.freeze({ type, id, attributes: Object.freeze({ ...attributes }) }), this.context);
+    const result = synchronous(this.provider(type).create(Object.freeze({ type, id, attributes: Object.freeze({ ...attributes }) }), this.context));
     const { shape, summary } = result;
     if (!(shape instanceof Shape) || shape.id !== id || shape.type !== type ||
       (summary !== undefined && typeof summary !== 'string')) throw new Error(`invalid shape provider result: ${type}`);
