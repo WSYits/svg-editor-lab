@@ -3,6 +3,7 @@
     { "module": "./plugins/command-stats" },
     { "module": "./plugins/command-dir" },
     { "module": "./plugins/shape-box" },
-    { "module": "./plugins/tree-box-label" }
+    { "module": "./plugins/tree-box-label" },
+    { "module": "./plugins/tree-star" }
   ]
 }
