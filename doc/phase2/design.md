@@ -1,17 +1,17 @@
 # Phase 2 CLI 插件式重构 — 架构设计方案
 
-- 状态：Proposed（供两位开发者评审及 T0 基线审计；未实施、未验收）
+- 状态：T1 公共契约已确认（2026-12-14），尚未实现或验收。确认范围及遗留事项见 §10。
 - 范围：Phase 2 第二部分 CLI；VSCode 与 deepseek harness 由其他小组成员负责。
 - 兼容基线：`final`（`31e406e5ca1ed965e63d6202d9ebcf3f4519854b`）。
 - 需求依据：[Phase 1](../../requirements/phase1.md) §2–6.1、[Phase 2](../../requirements/phase2.md) 第二部分 §1–7。
 - 历史依据：[Phase 1 工程报告](../README.md)，或 `git show final:doc/README.md`。
 - 开发规范：[AGENTS.md](../../AGENTS.md)。实施见 [plan.md](plan.md)，决策见 [ADR](adr/)，实际过程见 [process.md](process.md)。
 
-本文描述目标架构和候选契约，不代表当前仓库已具备这些接口。类名、签名、目录与内部实现可在基线审计后调整；跨模块契约、需求取舍、验收口径须经两位开发者确认后实施。原始任务书不得改写。以下将任务书要求与项目设计选择分别说明。
+本文约定目标行为。代码片段用于说明接口，实际类型签名和文件归属在并行开发前与搭档核对。
 
 ## 1. 背景与目标
 
-Phase 1 是基于 TypeScript、Node.js 的命令行 SVG 编辑器，已有六种图形、19 条命令、Composite 领域模型、Command 编辑命令、快照式 Undo/Redo、SVG 受控子集读写及 IO 隔离。历史报告记录 716 项测试通过，这不是本轮实际复测结果。
+Phase 1 是基于 TypeScript、Node.js 的命令行 SVG 编辑器，已有六种图形、19 条命令、Composite 领域模型、Command 编辑命令、快照式 Undo/Redo、SVG 受控子集读写及 IO 隔离。T0 复测 716 项通过，环境差异见过程记录 §7。
 
 现有实现采用分层设计，但扩展仍集中在固定位置：`CommandDispatcher` 私有命令表与 `ShapeFactory` 静态图形表；`SetAttributeCommand` 仅调用图形自身的属性设置方法；`Presenter.tree` 固定生成行文本。因此 Phase 2 的目标是建立稳定内核与独立插件，而非重新实现所有功能。
 
@@ -33,10 +33,10 @@ Phase 1 是基于 TypeScript、Node.js 的命令行 SVG 编辑器，已有六种
 | 文件/类 | 现状 | 目标改动 |
 | --- | --- | --- |
 | `src/cli/CommandDispatcher.ts` | 私有 `Map`；构造时直接注册 19 条命令；help 复用命令表 | 注入注册查询，移出具体命令定义；保持分词/门禁/参数错误顺序 |
-| `src/application/commands/Command.ts` | `execute(candidate: SvgDocument): CommandResult` | 保留编辑事务职责，候选改名 `EditCommand` |
+| `src/application/commands/Command.ts` | `execute(candidate: SvgDocument): CommandResult` | 保留编辑事务职责，改名 `EditCommand` |
 | `src/domain/ShapeFactory.ts` | 静态六种图形定义；create/describe/describeSvg/attributeKind | 使用会话共享 Provider；不再固定类型列表 |
 | `src/application/commands/CreateCommand.ts` | 自行 new ShapeFactory；直接插入并生成摘要 | 注入创建能力；支持通用操作摘要 |
-| `src/application/EditorService.ts` | 自行查询工厂；候选快照、统一提交；冻结查询投影 | 注入共享契约；保持事务；提供只读基线或成功提交事件 |
+| `src/application/EditorService.ts` | 自行查询工厂；候选快照、统一提交；冻结查询投影 | 注入共享契约；保持事务；提供只读保存基线 |
 | `src/application/commands/SetAttributeCommand.ts` | 定位图形后直接 setAttribute | 在候选文档内匹配 AttributeHandler，缺省保留原规则 |
 | `src/domain/GroupShape.ts`、`TreeOwnership.ts` | 组递归几何、所有权/顺序管理；直接创建 GroupShape | 抽取通用容器能力、注入普通分组创建、候选结构校验 |
 | `src/svg/SvgCodec.ts` | 私有工厂；先建父再插入子；type 即 XML 标签 | 共享 Provider，分离领域类型与 XML 标签，自底向上构建 |
@@ -44,7 +44,7 @@ Phase 1 是基于 TypeScript、Node.js 的命令行 SVG 编辑器，已有六种
 | `src/main.ts` | 显式创建 Service/Codec/Dispatcher/IO | 统一组合根、宿主及配置加载 |
 | `EditorSession`、`HistoryManager`、`Tokenizer`、`FileStore` | 已有隔离、历史与 IO 能力 | 优先复用，必要变化须独立验证 |
 
-T0 需复核实际代码、环境、测试、依赖与风险。上表不能替代源码审计。
+T0 实测及环境限制见 [过程记录 §7](process.md)。
 
 ## 3. 总体架构与依赖
 
@@ -186,7 +186,7 @@ docs/metrics/
 
 ## 4. 扩展点设计
 
-以下 TypeScript 签名是讨论用契约草案，不是可直接编译的源码。上下文和数据类型的精确签名在共同接口评审中确定；内核定义扩展点，插件以类/实例实现。注册表按类别和名称组织、每个会话独立，稳定顺序且拒绝重复。
+以下 TypeScript 片段说明已选定的行为契约，具体类型在并行开发前核对。内核定义扩展点，插件以类/实例实现。注册表按类别和名称组织、每个会话独立，稳定顺序且拒绝重复。
 
 ### 4.1 Command
 
@@ -199,13 +199,13 @@ interface Command {
   readonly requiresDocument: boolean;
   readonly minArgs: number;
   readonly maxArgs: number;
-  execute(args: readonly Token[], context: CommandContext): CommandOutput;
+  execute(args: readonly Token[], context: CommandContext): CommandOutput | EditCommand | DocumentRequest;
 }
 ```
 
-`Token` 保留原始字符串及是否引号包裹的信息；`CommandContext` 提供公开的查询、编辑及文档操作能力，不交付内部 Service 或会话。应细分只读与编辑能力，至少保证 stats/dir 只使用所需能力。`CommandOutput` 保留既有结果类型，补充通用多行文本结果，不能新增按 stats/dir 名称分派的展示分支。
+`Token` 保留值及引号信息。`CommandContext` 只公开所需只读查询，`dir` 单独注入目录适配器。查询返回 `CommandOutput`（含通用多行结果）；编辑返回单个 `EditCommand`，文档操作及撤销重做返回单个 `DocumentRequest`。内核负责执行和提交，不向插件暴露服务或提交回调。
 
-调用：Tokenizer → 注册表查找 → 文档门禁 → 参数数量/复杂语法校验 → Command.execute → 输出格式化。help 使用相同命令注册数据与 Provider 创建描述；默认注册顺序保持 final。未知命令由原有错误机制报告。内置命令中的 group/create/set 通过公开编辑能力调用事务。
+调用：Tokenizer → 注册表查找 → 文档门禁 → 参数数量/复杂语法校验 → Command.execute → 内核执行请求或接收查询结果 → 输出格式化。help 使用相同命令注册数据与 Provider 创建描述；默认注册顺序保持 final。未知命令由原有错误机制报告。内置命令中的 group/create/set 通过公开能力构造编辑请求。
 
 #### stats（P2 §2.1）
 
@@ -226,9 +226,9 @@ interface DirectoryReader {
 ```
 
 - Client：DirCommand；Target：DirectoryReader；Adapter：NodeDirectoryAdapter；Adaptee：Node.js fs（如 readdirSync 与 Dirent）。FakeDirectoryReader 用于独立测试。
-- 获取命令执行时的进程 cwd（候选：注入 `() => string`，生产使用 process.cwd），不使用 SVG 路径、不 chdir、不递归、不跟随符号链接。
-- 隐藏项保留，`.`/`..` 排除；目录在前，普通文件在后，各组按确定性的名称升序（候选为 JS 字符串码元比较，不依赖系统 locale）。特殊项候选策略：显示 `[OTHER]  name`，置于文件之后并单独排序；须记录并确认。
-- 任务书正文规定标记后两个空格，而示例 `[FILE] demo.svg` 为一个空格。建议以正文两空格为准，保留此差异待确认；空目录及读取失败格式严格遵守任务书。
+- 获取命令执行时的进程 cwd（注入 `() => string`，生产使用 process.cwd），不使用 SVG 路径、不 chdir、不递归、不跟随符号链接。
+- 隐藏项保留，`.`/`..` 排除；目录在前，普通文件在后，各组按确定性的名称升序（采用 JS 字符串码元比较，不依赖系统 locale）。特殊项显示 `[OTHER]  name`，置于文件之后并单独排序。
+- 任务书正文规定标记后两个空格，而示例 `[FILE] demo.svg` 为一个空格。按正文使用两个空格；空目录及读取失败格式严格遵守任务书。
 - 读取失败 `error: cannot read directory: <path>`，随后仍可执行命令；不修改文档、路径、cwd、dirty、Undo/Redo。测试替身和真实临时目录均需覆盖；A/B 比较时固定目录，日志写到目录外。
 
 ### 4.2 ShapeProvider
@@ -239,6 +239,7 @@ interface DirectoryReader {
 interface ShapeProvider {
   readonly type: string;
   describeCreation(): CreationDescription;
+  editableKind(attribute: string): AttributeKind | undefined;
   describeSvg(): SvgShapeDescription;
   create(request: ShapeCreationRequest, context: ShapeCreationContext): ShapeCreationResult;
   matchesSvg(element: SvgElementView): boolean;
@@ -255,7 +256,7 @@ interface ShapeCreationResult {
 - `ShapeCreationContext` 提供通过注册的基础 Provider 创建独立子图形的能力；不允许直接修改当前文档、历史或注册表。所有新增子树完成后一次插入。普通 group 创建也必须通过注入能力，避免 TreeOwnership 直接 new 具体 GroupShape。
 - `SvgShapeDescription` 必须说明标准 XML 标签、内容种类（容器/文本/空）、属性描述及基础/扩展识别层级，不能仅凭 matchesSvg 布尔结果推断优先级。注册时检查必要元数据；解析时扩展匹配优先、无扩展则基础匹配、同层多匹配拒绝。
 - `SvgElementView/Data` 为结构化数据，不提供原始 XML 拼接接口。建议由 codec 统一递归子节点，Provider 仅转换本节点及接收已构建子节点；编码返回的数据仍须接受通用安全与资源约束。
-- 基础 Provider 负责原有属性参数和数值规则。缺省 set 的白名单应通过公开领域/Provider 契约获得，而非按类型硬编码。
+- 基础 Provider 负责原有属性参数和数值规则。默认 set 由 editableKind 独立描述，不能从创建参数或 XML 属性推导。
 - 创建摘要可选；默认沿用 final 原格式（含 in 后缀），插件特有摘要通过通用结果契约返回。读回不生成编辑历史或成功编辑摘要。
 
 ### 4.3 AttributeHandler
@@ -271,9 +272,9 @@ interface AttributeContext {
 }
 ```
 
-上下文只访问当前独立候选文档，不泄漏正式状态或历史。候选图形也不能在提交后形成正式状态的可变别名，沿用 EditorSession clone 隔离。`handles` 接收冻结视图，无副作用；`apply` 同步执行。`AttributeResult` 可含通用摘要；不返回内部对象或回调。
+上下文仅可查找候选目标及其子树，不泄漏正式状态或历史。候选图形也不能在提交后形成正式状态的可变别名，沿用 EditorSession clone 隔离。`handles` 接收冻结视图，无副作用；`apply` 同步执行。`AttributeResult` 可含通用摘要；不返回内部对象或回调。
 
-`set` 先定位目标，再匹配处理器；在匹配之前不得执行原白名单或强制数字转换。0 个命中：按 final 的属性种类、数值解析、白名单和错误顺序处理；1 个：由处理器校验原字符串并执行；多个：候选策略为明确拒绝，错误格式待确认。已命中而处理失败时不再默认回退。一次 set 只提交一次编辑事务，即使多个子部件被修改；部分修改后抛错时文档、默认路径、Undo/Redo 及禁用状态不变。
+`set` 先定位目标，再匹配处理器；在匹配之前不得执行原白名单或强制数字转换。0 个命中：按 final 的属性种类、数值解析、白名单和错误顺序处理；1 个：由处理器校验原字符串并执行；多个：拒绝并报 `error: ambiguous attribute handler: <id>/<attr>`。已命中而处理失败时不再默认回退。一次 set 只提交一次编辑事务，即使多个子部件被修改；部分修改后抛错时文档、默认路径、Undo/Redo 及禁用状态不变。
 
 ### 4.4 TreeDecorator
 
@@ -284,7 +285,7 @@ interface TreeDecorator {
 }
 ```
 
-`TreeNodeView` 为冻结数据，区分画布根和图形，包含真实领域类型、基础展示类型、ID、父级、属性、保留元数据、容器能力与子节点。`TreeDecorationContext` 提供只读完整文档和必要保存基线信息，`tree <id>` 也能得到一致的状态，不把正式文档交给插件。渲染器先生成 final 基础行，再按注册顺序追加非空标签，每个标签前统一一个空格；标签限制为单行，错误策略应确定并测试。无装饰器时禁止改变原输出。建议用独立的行标签组合增强机制；若最终采用简单回调管线，应如实说明与经典 GoF 对象包装式 Decorator 的差异，审查其是否满足课程考察目的，不仅以接口命名作为模式证明。
+`TreeNodeView` 为冻结数据，区分画布根和图形，包含真实领域类型、基础展示类型、ID、父级、属性、保留元数据、容器能力与子节点。`TreeDecorationContext` 提供只读完整文档和必要保存基线信息，`tree <id>` 也能得到一致的状态，不把正式文档交给插件。渲染器先生成 final 基础行，再按注册顺序追加非空标签，每个标签前统一一个空格；标签限制为单行，异常或非法标签仅跳过该标签并独立诊断，保留基础行和其他标签。无装饰器时禁止改变原输出。建议用独立的行标签组合增强机制；若最终采用简单回调管线，应如实说明与经典 GoF 对象包装式 Decorator 的差异，审查其是否满足课程考察目的，不仅以接口命名作为模式证明。
 
 ### 4.5 扩展点清单（设计阶段，待真实代码补全）
 
@@ -293,7 +294,7 @@ interface TreeDecorator {
 | Command | `CommandDispatcher.execute` | 内置、stats、dir | 原 19 命令 | 未注册报 unknown command；参数/业务错误按统一规则 |
 | ShapeProvider | 工厂创建/描述、Codec 构建/编码、普通分组创建 | 六种基础、box | 原六种图形、未知类型报错 | 重名拒绝；读入/创建失败不提交 |
 | AttributeHandler | `SetAttributeCommand.execute` | box 属性 | 原白名单 | 多命中拒绝，失败不回退且历史不变 |
-| TreeDecorator | `Presenter.tree` | modified-star、box-type-label | 原 tree | 单行输出和异常契约待审计确认；查询不改变文档 |
+| TreeDecorator | `Presenter.tree` | modified-star、box-type-label | 原 tree | 跳过异常或非法标签并诊断；查询不改变文档 |
 
 最终必须在 `doc/README.md` 补齐实际文件名、函数名、对应测试、完整错误行为，不能将此候选表直接冒充交付清单。
 
@@ -301,7 +302,7 @@ interface TreeDecorator {
 
 ### 5.1 通用容器抽象
 
-候选 `ContainerShape extends Shape`，统一子节点访问、几何操作、clone、结构约束。普通 `GroupShape` 和 `BoxShape` 为具体实现，前者保持原有语义。核心树管理只依赖容器能力，不认识 box。
+采用 `ContainerShape extends Shape`，统一子节点访问、几何操作、clone、结构约束。普通 `GroupShape` 和 `BoxShape` 为具体实现，前者保持原有语义。核心树管理只依赖容器能力，不认识 box。
 
 ```ts
 abstract class ContainerShape extends Shape {
@@ -310,11 +311,11 @@ abstract class ContainerShape extends Shape {
 }
 ```
 
-以上仅说明扩展钩子。框架须先检查全局唯一 ID、无环、单一归属、合法目标及所有候选子节点列表；多态校验应在原子发布前执行，避免边修改边校验。group、addto、remove、ungroup、front/back 等所有结构变更路径都须覆盖，包括跨父级操作。禁止公开绕过校验的 claim/release、临时所有权 token 或单独组增删入口。构造时避免调用依赖子类尚未初始化字段的虚方法。普通分组和解组顺序保持 final。
+容器基类通过 TreeOwnership 登记真实成员。普通组创建由注入工厂提供，所有权模块只引用容器类型，不导入具体组实现。框架须先检查全局唯一 ID、无环、单一归属、合法目标及所有候选子节点列表；多态校验应在原子发布前执行，避免边修改边校验。group、addto、remove、ungroup、front/back 等所有结构变更路径都须覆盖，包括跨父级操作。禁止公开绕过校验的 claim/release、临时所有权 token 或单独组增删入口。构造时避免调用依赖子类尚未初始化字段的虚方法。普通分组和解组顺序保持 final。
 
 ### 5.2 Box 领域语义（P1 §4.4，P2 §3–4）
 
-`create box <id> <x> <y> <w> <h> "<标题>" [in <containerId>]`。内部为 `<id>-rect` 与 `<id>-label`，类型分别 rect/text。必要子部件为直接子节点，允许额外子节点及嵌套 box（项目选择）。默认框体和文字位置参考 P1 §4.4/§6.1：示例 `n1 120 100 160 60` 的矩形 fill `#4a90d9`、文字 `(140,135)`；不同尺寸下布局规则须先确认并记录，不能把示例坐标直接冒充已规定的通用公式。
+`create box <id> <x> <y> <w> <h> "<标题>" [in <containerId>]`。内部为 `<id>-rect` 与 `<id>-label`，类型分别 rect/text。必要子部件为直接子节点，允许额外子节点及嵌套 box（项目选择）。默认框体和文字位置参考 P1 §4.4/§6.1：示例 `n1 120 100 160 60` 的矩形 fill `#4a90d9`、文字 `(140,135)`；项目采用 `(x + w/8, y + h/2 + 5)` 作为初始文字位置，属于根据示例选定的模板。允许部件重排及合法属性编辑，保持直接归属、派生 ID 和类型。
 
 - Provider 完整构建子树，校验必要部件，再由文档一次插入，派生 ID 与全局 ID 冲突则整条失败。
 - 支持整体 move、scale、delete，允许被 group 和 in 嵌套。必要部件删除/移走导致非法时拒绝，包含间接 group/addto 路径；删除完整 box 合法。必要部件位置/顺序及其他属性操作的合法范围需要显式测试，不能因保护而禁止合法普通组操作。
@@ -349,22 +350,22 @@ Service --> Dispatcher : result or error
 
 ## 6. SVG 编解码与降级
 
-Provider 负责图形语义，Codec 负责通用 XML 规则。建议从先父后子改成自底向上建树，以便复合图形在构造完成时就合法：
+Provider 负责图形语义，Codec 负责通用 XML 规则。采用自底向上建树，以便复合图形在构造完成时就合法：
 
 1. 原有 UTF-8 字节上限、完整 XML 1.0 字符预检、XML 解析、命名空间和内容安全约束。
 2. 预遍历所有节点，沿用原缺失 ID 分配、警告顺序、全局重复 ID 拒绝及资源限制。
-3. 解析本节点属性和元数据；递归构建完整子节点列表，选择 Provider 构造本节点。
+3. 按标准标签校验内容，按标记选择 Provider，再递归构建子节点并构造本节点。识别后结构错误不得回退基础匹配。
 4. 在完整候选文档中验证领域约束；成功后由应用服务提交，失败保留旧文档和历史。
 
-扩展匹配优先于基础标签匹配，优先层级和冲突策略通过通用 Provider 元数据实现。box 保存为标准 `<g id="n1" data-kind="box">` 及实际 rect/text 子树；不输出 `<box>` 或非标准 label 属性。已安装插件且结构合法时恢复 BoxShape；已安装但必要部件缺失或类型错误时，候选策略为拒绝整个读入。未安装时使用基础 g Provider 并保留安全的 `data-kind` 元数据，图形视觉与基础编辑能力不损失，box 特殊语义降级；如果以后重装插件而结构仍合法，可以恢复。重复 ID 始终拒绝，不能靠降级消除。
+扩展匹配优先于基础标签匹配，优先层级和冲突策略通过通用 Provider 元数据实现。box 保存为标准 `<g id="n1" data-kind="box">` 及实际 rect/text 子树；不输出 `<box>` 或非标准 label 属性。已安装插件且结构合法时恢复 BoxShape；已安装但必要部件缺失或类型错误时，拒绝整个读入。未安装时使用基础 g Provider 并保留安全的 `data-kind` 元数据，图形视觉与基础编辑能力不损失，box 特殊语义降级；如果以后重装插件而结构仍合法，可以恢复。重复 ID 始终拒绝，不能靠降级消除。
 
 保留 Phase 1 受控 SVG 子集（见历史报告与 AGENTS.md）；不可放松字符、DTD/PI、资源引用、transform/CSS、单位/坐标映射、保留属性白名单等规则以迁就插件。Codec 仍不访问文件、不打印。插件数据必须经统一校验及转义。保存时先完成所有业务准备，再按原有 FileStore 原子替换语义执行；生命周期通知异常不得反向改变成功结果。
 
 ## 7. 树标签与 dirty
 
-候选语义：按内容与保存基线差异判断 dirty，子节点修改向祖先传播，新建节点标记；多个标签按注册顺序拼接。未保存的新画布根标记。类型标签和星号分别为独立插件，不互相调用；类型标签根据真实领域 type 判断，降级普通 g 即使保留 data-kind 也不标 `(box)`。基础展示类型由通用契约提供，box 无标签时基础行 `g#id`。
+按内容与保存基线差异判断 dirty，子节点修改向祖先传播，新建节点标记；多个标签按注册顺序拼接。未保存的新画布根标记。类型标签和星号分别为独立插件，不互相调用；类型标签根据真实领域 type 判断，降级普通 g 即使保留 data-kind 也不标 `(box)`。基础展示类型由通用契约提供，box 无标签时基础行 `g#id`。
 
-`ModifiedStarDecorator` 的状态封装在实例字段；不使用模块变量。建议先评估两种等价公开能力：成功提交事件（init/read/save 等）或应用层提供通用已提交保存基线快照。若采用事件，避免丢事件，成功保存通知与业务结果隔离，失败策略明确；若采用查询，则只读基线与当前状态一致获取，插件内部管理比较缓存或状态。不得从 CLI 命令名、tree 调用次数推断保存结果。
+应用层从同一已提交状态提供当前文档与保存基线的冻结视图，保存前准备新基线，写盘成功后随会话发布。`ModifiedStarDecorator` 在实例字段中维护比较缓存，不订阅命令事件。
 
 | 操作 | 比较基线 | 预期 |
 | --- | --- | --- |
@@ -375,7 +376,7 @@ Provider 负责图形语义，Codec 负责通用 XML 规则。建议从先父后
 | undo/redo | 不变 | 重算差异 |
 | tree/show/help/stats/dir | 不变 | 无编辑副作用 |
 
-比较字段覆盖类型、ID、属性、保留元数据、父节点、子节点列表及顺序、画布属性。候选实现对基线建立按 ID 索引的稳定结构化值，比较属性映射时不受键插入顺序影响；删除节点通过父节点子序列变化传播，跨组移动比较新旧父级，顺序变化至少标记受影响容器及祖先（是否同时标记同级移位节点待确认）。不依赖 XML 排版或哈希碰撞概率。未发生内容变化的编辑可以进入原历史，但不必显示星号。保存后再次编辑再 undo 到保存点，星号消失；redo 重新出现。保存仍是原有历史边界。
+比较字段覆盖类型、ID、属性、保留元数据、父节点、子节点列表及顺序、画布属性。候选实现对基线建立按 ID 索引的稳定结构化值，比较属性映射时不受键插入顺序影响；删除节点通过父节点子序列变化传播，跨组移动比较新旧父级，顺序变化标记受影响容器及祖先，单纯同级移位不标记节点。不依赖 XML 排版或哈希碰撞概率。未发生内容变化的编辑可以进入原历史，但不必显示星号。保存后再次编辑再 undo 到保存点，星号消失；redo 重新出现。保存仍是原有历史边界。
 
 ## 8. 插件宿主与装配
 
@@ -393,7 +394,7 @@ interface PluginContext {
 }
 ```
 
-每次激活创建独立扩展实例，不能依赖 ESM 缓存默认导出天然隔离状态。候选默认导出为无状态 Plugin 实例（activate 内 new 实际扩展对象）；若选择工厂/构造器形式，明确装配统一实例化契约。激活同步，只做初始化及注册，不执行不可回滚业务副作用。
+每次激活创建独立扩展实例，不能依赖 ESM 缓存默认导出天然隔离状态。默认导出为无状态 Plugin 实例（activate 内 new 实际扩展对象）。激活同步，只做初始化及注册，不执行不可回滚业务副作用。
 
 插件 `package.json` 声明贡献类别/名称集合（未声明类别为空）：
 
@@ -432,7 +433,7 @@ stop
 
 ### 8.3 双装配
 
-A：唯一顶层组合根显式导入新增插件，传入真实 package.json 清单和 options，经 PluginHost 同一加载路径激活。B：通用 loader 根据根目录配置读取模块名，解析默认导出与清单后交给相同 Host；加载器不能硬编码具体包名或映射。两种方式使用同样的默认内置能力、扩展实例初始化、错误报告与注册顺序。
+A：唯一顶层组合根通过延迟 import 显式选择新增插件，传入真实 package.json 清单和 options，经 PluginHost 同一加载路径激活。B：通用 loader 根据根目录配置读取模块名，解析默认导出与清单后交给相同 Host；加载器不能硬编码具体包名或映射。两种方式使用同样的默认内置能力、扩展实例初始化、错误报告与注册顺序。
 
 ```json
 {
@@ -446,7 +447,7 @@ A：唯一顶层组合根显式导入新增插件，传入真实 package.json �
 }
 ```
 
-上面仅为配置形状，实际路径需结合 ESM、tsc 编译产物、package.json 入口和部署布局验证。相对路径基于配置文件目录；包名按运行时模块解析规则；enabled 缺省 true，false 完全跳过；options 原样传给插件并校验。启动 cwd 与配置文件目录不得混淆。配置整体非法时仅启动内置能力。默认内置命令和图形同样经注册路径装配，不因关闭可选插件而失效。
+框架编译范围纳入 `plugins/**/*.ts`。本地目录先读取该目录的 `package.json`，按其 `main` 指向 `dist/plugins/<目录>/index.js` 的相对路径解析，再按文件 URL 导入。包名按配置位置解析 ESM 入口并关联所属包清单。相对路径基于配置文件目录；包名按运行时模块解析规则；enabled 缺省 true，false 完全跳过；options 原样传给插件并校验。启动 cwd 与配置文件目录不得混淆。配置整体非法时仅启动内置能力。默认内置命令和图形同样经注册路径装配，不因关闭可选插件而失效。
 
 | 情况 | 输出（P2 §6） |
 | --- | --- |
@@ -457,7 +458,7 @@ A：唯一顶层组合根显式导入新增插件，传入真实 package.json �
 | 同类重名 | `error: duplicate registration: <category>/<name>` |
 | 配置非法 | `error: invalid plugin config` |
 
-模块存在但求值失败或传递依赖缺失，应按加载失败报告而非顶层模块不存在，具体格式待确认。清单缺失/非法、默认导出不符合契约也应明确报告，继续其他插件。普通插件故障不导致 CLI 退出；内置默认能力是否完整必须独立检查，不把缺失内置能力宣称为兼容成功。
+模块存在但求值失败或传递依赖缺失，应按加载失败报告而非顶层模块不存在，使用项目补充格式 `error: plugin failed to load: <module> (<reason>)`。清单缺失/非法、默认导出不符合契约也应明确报告，继续其他插件。普通插件故障不导致 CLI 退出；内置默认能力是否完整必须独立检查，不把缺失内置能力宣称为兼容成功。
 
 ## 9. 验收设计与课程证据
 
@@ -476,31 +477,12 @@ A：唯一顶层组合根显式导入新增插件，传入真实 package.json �
 
 框架完成节点 F 应先具备四个扩展点、默认能力回归、首次 metrics，再接入正式插件。box A/B 可从同一有效 F（或命令插件完成后的共同基线）分别创建演示提交；测试、文档与必要依赖元数据变化逐项说明。新增树标签也分别验证零内核/渲染器改动。若接口不足，记录真实框架迭代并重新建立有效基线，不能掩盖修改。
 
-会话脚本只含命令和注释，无 `svg>` 提示符/预期输出；初始 SVG 与期望输出独立保存。基础兼容用 final 实际输出。box §6.1 版本 B 要完整复现，示例中具体 move/undo/label 恢复摘要与 final 的 `undo completed` 不同，布局与 tree 排版也有差异。先明确教师验收解释；若需特定反馈，应通过框架阶段建立通用操作结果/历史摘要能力（缺省仍为 final），而非针对 box 编写内核分支。不能只验证 A/B 两份同样错误的输出就宣称满足任务书。P1 §6.1 版本 B 的 tree 有 `(box)` 但无 `*`，因此单独复现原会话时启用 box 及类型标签、关闭 modified-star；另设两个标签同时启用的专项会话及 A/B 一致性检查。
+会话脚本只含命令和注释，无 `svg>` 提示符/预期输出；初始 SVG 与期望输出独立保存。基础兼容用 final 实际输出。box §6.1 版本 B 要完整复现，示例中具体 move/undo/label 恢复摘要与 final 的 `undo completed` 不同，布局与 tree 排版也有差异。优先保持 final 输出和 box 功能。F 前仅在可复用快照栈并附加可选文本、无需逆操作或改变历史边界时采用通用历史摘要。否则保留 `undo completed`，记录与示例的差异和原因，不能宣称逐字复现。不能只验证 A/B 两份同样错误的输出就宣称满足任务书。P1 §6.1 版本 B 的 tree 有 `(box)` 但无 `*`，因此单独复现原会话时启用 box 及类型标签、关闭 modified-star；另设两个标签同时启用的专项会话及 A/B 一致性检查。
 
 最终 `doc/README.md` 整合真实扩展点清单、A/B 装配说明、PlantUML 前后图、dir Adapter 角色、ADR、验收证据。`docs/metrics/` 由 Git 历史脚本生成文件清单职责、三类 LOC 和圈复杂度增量。框架、命令插件、box、标签、收尾各以普通 commit 记录，全组最终同一仓库 `p2` 标签。详细执行步骤见 [plan.md](plan.md)。
 
-## 10. ADR 与待确认事项
+## 10. T1 决策范围与待验证事项
 
-已整理六份 ADR 初稿（当前均 Proposed，待确认）：
-
-| ADR | 主题 | 候选决策 |
-| --- | --- | --- |
-| 001 | 总体架构与依赖边界 | 保留分层，引入插件式微内核与公开契约 |
-| 002 | 命令与图形扩展 | CLI 命令与编辑事务分离，共享 Provider |
-| 003 | 属性扩展契约 | 0 回退、1 执行、多命中拒绝、候选事务 |
-| 004 | 复合图形与读回降级 | 通用容器约束，自底向上建树；无插件降级，有插件非法拒绝 |
-| 005 | dirty 与标签 | 内容比较、祖先传播、实例状态、注册顺序 |
-| 006 | 插件装配与清单校验 | A/B 共用宿主；暂存、校验后一次提交 |
-
-T0 或共同接口评审应重点确认：
-
-- 基线测试能否在当前 Node/npm 与锁文件环境复现；实际 test 和 import 对迁移的影响。
-- 公开 API 的物理归属及精确上下文签名，内置命令如何复用编辑行为而不导入内部实现，容器创建/校验如何避免循环依赖。
-- Provider 的 XML 描述、匹配优先级、基础/扩展转换接口、构造与安全检查顺序；box 任意尺寸模板、默认样式和结构/属性保护边界。
-- box 示例反馈的验收口径及通用历史摘要是否必要；dir 特殊项及空格规则。
-- dirty 基线选择事件还是只读查询、重排序节点标记范围、标签错误行为；Decorator 模式的实现形式及课程解释。
-- 插件模块/清单定位与编译产物打包，默认导出、同步激活及实例隔离，未指定加载错误的格式。
-- 两人分工与实际可投入时间；全组统一仓库及集成约定。
-
-以上均非已完成的实现、测试或教师确认。实现阶段遇到设计不足须记录实际原因、替代方案及验证，更新 ADR 状态；不应为满足文档形式而删除有效回归测试、扩大需求范围或编造证据。
+- 用户确认 ADR-001–005 的核心行为。19 条命令与六种图形固定注册，仅新增可选插件可禁用。历史摘要按 §9 的成本条件处理。
+- ADR-006 及接口细节按授权选定技术方案。实现前与搭档核对共享签名和文件分工；尚无搭档或教师确认记录。
+- F 前验证 ESM 入口与清单定位、异常回滚及历史摘要成本。最终对照 §6.1 B 列出实际输出差异，教师对示例排版及反馈的验收口径仍待核实。
