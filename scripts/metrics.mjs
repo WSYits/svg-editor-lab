@@ -38,6 +38,11 @@ const roles = {
   PreservedAttributes: '验证保留属性', SvgDocument: '画布与文档树', TreeOwnership: '树归属与结构操作',
   SvgCodec: '安全解析和序列化 SVG', Registry: '有序注册快照', synchronous: '拒绝异步回调结果',
   ConsoleTerminal: '控制台适配', Terminal: '终端契约', FileStore: '文件访问契约', LocalFileStore: '本地文件读写',
+  StatsCommand: '按树顺序统计叶子类型及容器', DirCommand: '分组排序并展示当前目录',
+  DirectoryReader: '目录项及读取契约', NodeDirectoryAdapter: '将 Node Dirent 转换为目录项',
+  BoxAttributeHandler: '转发框体填充和标题设置', BoxProvider: '构造复合子树与转换 SVG 分组',
+  BoxShape: '保护必要部件并深克隆', BoxTypeLabel: '标注真实复合框类型',
+  ModifiedStarDecorator: '比较保存基线并传播星号',
   BuiltinProvider: '内置图形创建与 SVG 转换', BuiltinCommand: '内置命令参数与执行',
 };
 function classify(path) {

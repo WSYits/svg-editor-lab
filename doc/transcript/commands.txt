@@ -1,0 +1,12 @@
+dir
+init
+stats
+create g root
+create rect r 0 0 30 20 in root
+create text t 1 2 "example" in root
+stats
+dir
+undo
+stats
+redo
+stats

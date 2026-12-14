@@ -211,3 +211,11 @@
 - [星号测试](../../test/modified-star.test.ts)与[类型及组合测试](../../test/box-label.test.ts)新增 6 项，覆盖元数据、保存及读写失败、撤销至保存点、重做、无变化编辑、删除、重挂、实例隔离、子树、分别启停和反向注册。禁用配置夹具加入两包。Node 24.22.3 下 `npm run typecheck`、`npm run build`、`npm test` 全通过，762 项通过，0 失败、0 跳过。`node scripts/check-phase1.mjs` 三组会话关闭可选插件后含 tree 的完整输出和 SVG 与 final 逐字节相同。
 - [复验脚本](../../scripts/check-box.mjs) 从 Git 固定 T5 版本重放原始无标签会话，再从上述起点分别加入单个标签及两包，逐组独立构建 A/B。第 6.1 节版本 B 的 12 条命令，单开类型标签输出 814 字节（仅 n1、n2 两行追加类型），单开星号 820 字节，两者并存 832 字节。每组 A/B 逐字节相同，逐行核对预期后缀。保存 SVG 均与 T5 的 540 字节相同。通用 Undo 反馈和 tree 排版沿用第 15 节约定。
 - `git diff --exit-code 577e9a7 -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/tree-star/**' ':(exclude)plugins/tree-box-label/**'` 返回 0。核对未跟踪文件及脚本的 `git diff --no-index --name-status`，每个标签独立新增三个包文件，A 仅另改 `src/host/defaults.ts`，B 仅另改 `plugins.config.json`。内核、渲染器、加载器与既有插件零修改。证据为提交前独立构建，两个正式接入提交的差异仍待核验。
+
+## 17. T7 第二部分 CLI 综合验收（2026-12-15）
+
+- 验收快照 `e0fadedbe7d4f1be812ce979ddfd9a7a6bd0196d`，起始工作区干净。范围仅限 CLI。更新[工程报告](../README.md)，逐节列出实际调用点、失败策略、装配、Adapter、重构前后依赖图和六份 ADR。保留 Phase 1 正文，仅将已迁移的 GroupShape 链接固定到历史版本。已检查本地链接和新增 PlantUML 的起止标记与节点引用，未找到本地 PlantUML 渲染器，未验证成图。
+- Node 24.22.3、npm 11.19.0，`npm run typecheck`、`npm run build`、`npm test` 均成功。当前 762 项通过，0 失败、0 跳过。另逐文件运行 stats、dir、box-plugin、box-integration、modified-star、box-label 共 21 项，extension-integration 4 项，plugin-loader 和 plugin-host 共 11 项，全部通过。临时导出 final 独立编译，716 项通过，按名称及出现次数核对无缺失。
+- `node scripts/check-phase1.mjs`、`node scripts/check-box.mjs` 通过。禁用可选插件时基础会话与 final 逐字节一致；第 6.1 节 B 按相同插件集合比较 A/B 一致，保留第 15、16 节所述 Undo、排版和标签差异。命令会话见[输入](../transcript/commands.txt)，固定目录及输出摘要见[历史核验](ocp.md)。
+- `node scripts/check-ocp.mjs` 检查每个提交的父版本、真实路径、差异及新包清单，并分别从父版本重放 A/B。四次接入均保持内核、渲染器、加载器与既有插件不变。历史中四次都同时修改了组合根和配置，两个标签同一次接入。不能据独立重放认定已有方式 B 或逐标签独立提交。未改写历史。
+- `scripts/metrics.mjs` 仅细化插件职责，沿用原统计规则。复算 final 至 F，除脚本摘要外与留存报告一致。[final 至候选](../../docs/metrics/current.md)、[F 至候选](../../docs/metrics/after-framework.md)与 OCP 报告重跑均逐字节一致。未修改业务代码、测试或其他小组内容。尚无 `p2`，最终标签度量及提交级证据待处理。
