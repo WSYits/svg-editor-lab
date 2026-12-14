@@ -190,3 +190,9 @@
 |B|新包三文件|`plugins.config.json`|
 
 验证输入依次为 `help`、`init`、`stats`、`create g a`、`create g b in a`、`create circle c 0 0 3 in b`、`create rect r 0 0 2 2`、`stats`、`undo`、`stats`、`redo`、`stats`。本轮未接入 dir。
+
+## 14. T4 命令插件 dir（2026-12-14）
+
+- [DirCommand](../../plugins/command-dir/DirCommand.ts) 是 Client，依赖可替换的 DirectoryReader（Target）。NodeDirectoryAdapter（Adapter）把 Node fs 的 readdirSync 与 Dirent（Adaptee）转换为目录项。执行时读取进程 cwd，仅列直接子项，保留隐藏项，排除 `.` 和 `..`。目录、普通文件、其他项分组按 UTF-16 码元升序，标记后两个空格。符号链接等显示 `[OTHER]`，不跟随目标。
+- [4 项专项测试](../../test/dir.test.ts) 覆盖替身、真实临时目录、无文档、失败后继续、文档与保存基线及历史不变、help、独立启停及 A/B 一致性。禁用夹具增加 dir。类型检查、构建通过，`npm test` 748 通过、0 失败、0 跳过。`node scripts/check-phase1.mjs` 三组会话通过。
+- `git diff --exit-code de165e0 -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/command-dir/**'` 返回 0。核对未跟踪文件和加载器，内核、加载器及已有插件均未改动。按第 13 节从 `de165e0` 独立导出 A/B，`git diff --no-index --name-status` 均仅新增 command-dir 五个文件，A 另改 `src/host/defaults.ts`，B 另改 `plugins.config.json`。分别编译，在同一固定目录（docs 子目录、.env 和 demo.svg 文件）执行 help、dir、init、create g root、stats、dir，stdout 均为 845 字节，逐字节相同。以上为提交前验证，正式提交差异待核验。
