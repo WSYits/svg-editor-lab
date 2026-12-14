@@ -1,6 +1,7 @@
 {
   "plugins": [
     { "module": "../../plugins/command-stats", "enabled": false },
-    { "module": "../../plugins/command-dir", "enabled": false }
+    { "module": "../../plugins/command-dir", "enabled": false },
+    { "module": "../../plugins/shape-box", "enabled": false }
   ]
 }

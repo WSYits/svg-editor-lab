@@ -196,3 +196,11 @@
 - [DirCommand](../../plugins/command-dir/DirCommand.ts) 是 Client，依赖可替换的 DirectoryReader（Target）。NodeDirectoryAdapter（Adapter）把 Node fs 的 readdirSync 与 Dirent（Adaptee）转换为目录项。执行时读取进程 cwd，仅列直接子项，保留隐藏项，排除 `.` 和 `..`。目录、普通文件、其他项分组按 UTF-16 码元升序，标记后两个空格。符号链接等显示 `[OTHER]`，不跟随目标。
 - [4 项专项测试](../../test/dir.test.ts) 覆盖替身、真实临时目录、无文档、失败后继续、文档与保存基线及历史不变、help、独立启停及 A/B 一致性。禁用夹具增加 dir。类型检查、构建通过，`npm test` 748 通过、0 失败、0 跳过。`node scripts/check-phase1.mjs` 三组会话通过。
 - `git diff --exit-code de165e0 -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/command-dir/**'` 返回 0。核对未跟踪文件和加载器，内核、加载器及已有插件均未改动。按第 13 节从 `de165e0` 独立导出 A/B，`git diff --no-index --name-status` 均仅新增 command-dir 五个文件，A 另改 `src/host/defaults.ts`，B 另改 `plugins.config.json`。分别编译，在同一固定目录（docs 子目录、.env 和 demo.svg 文件）执行 help、dir、init、create g root、stats、dir，stdout 均为 845 字节，逐字节相同。以上为提交前验证，正式提交差异待核验。
+
+## 15. T5 复合图形与属性处理（2026-12-15）
+
+- 起点 `677a0d50c3e8ee7cf0ddc2d4121215894c1a0f6f`。`plugins/shape-box` 同包注册 BoxProvider 和 BoxAttributeHandler。BoxShape 校验直接部件的派生 ID 及类型，允许重排、额外子节点与嵌套，拒绝破坏结构和解组。通过公共创建上下文生成矩形和文字，标题初始位置为 `(x + w/8, y + h/2 + 5)`。fill、label 各经一次候选编辑提交，分别修改矩形填充与文字。按 ADR-003/004 处理冲突、失败回滚、SVG 严格读回和无插件降级。
+- [独立替身测试](../../test/box-plugin.test.ts)与[集成测试](../../test/box-integration.test.ts)共 8 项通过，覆盖子树冲突、结构保护、几何回滚、整体编辑与历史、属性冲突和部分失败、嵌套 SVG 往返与非法读入。原进程回归用 `--builtins` 验证 Phase 1 未知图形，保留全部断言。禁用配置夹具补充 box。Node 24.22.3 下 `npm run typecheck`、`npm run build`、`npm test` 通过，756 项通过、0 失败、0 跳过。`node scripts/check-phase1.mjs` 三组会话禁用时与 final 一致，启用时 A/B 一致。
+- `git diff --exit-code 677a0d5 -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/shape-box/**'` 返回 0，结合未跟踪文件清单确认内核、加载器、既有插件无变化。提交前用 [node scripts/check-box.mjs](../../scripts/check-box.mjs) 从同一 Git 起点导出两份源码，以 `git diff --no-index --name-status` 核对后独立编译。两份均只新增 shape-box 下五个文件，A 另改 `src/host/defaults.ts`，B 另改 `plugins.config.json`。工作区包含两种接线，正式提交级 OCP 证据仍须分别核验。
+- 同一空目录运行 [Phase 1 第 6.1 节版本 B](../transcript/box.txt) 全部 12 条命令。脚本核对移动、撤销、属性反馈和保存结果，确认 n2 位置恢复、保留新填充、标题恢复。A/B 逐字节相同，stdout 802 字节，SHA-256 `8aaf4d1c84e45704f46923b4b60754ea999dd3b6fbd3665d60fcba944a635aa5`；SVG 540 字节，SHA-256 `84d17b63868bf39327c9343f1dbf2782eb186b06df5e18d9842f8bacb2f78f06`。
+- 与任务书示例的差异：沿用 final 的树排版和 `undo completed`。现有快照历史不保存逆向摘要，按 ADR-004 保留通用反馈。T5 基础行显示 `g#id`，`(box)` 标签留待 T6 独立接入后再验收。

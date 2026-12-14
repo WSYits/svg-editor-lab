@@ -44,7 +44,7 @@ test('real process executes all 19 commands, six types, mixed history and persis
     'set r width 9', 'redo', 'tree', 'tree left', 'show t', `save "${first}"`, 'save', 'undo',
     'create rect aux 0 0 1 1', 'undo', `read "${join(dir, 'missing-again.svg')}"`, `save "${join(dir, 'missing-parent', 'out.svg')}"`, 'redo', 'delete aux',
     `save "${second}"`, 'canvas', 'canvas 500 350', 'save', 'init', 'save', `read "${second}"`, `read "${malformed}"`,
-    'move missing 1 0', 'undo', 'move r 0 0', 'undo', 'undo', 'redo', 'show r', `save "${final}"`]);
+    'move missing 1 0', 'undo', 'move r 0 0', 'undo', 'undo', 'redo', 'show r', `save "${final}"`], true, ['--builtins']);
   assert.equal(/^svg> /mu.test(stdout), false); assert.equal(stdout.includes('\x1b'), false); assert.equal(stdout.includes('error: error:'), false);
   for (const error of ['no document.', 'cannot read file:', 'cannot write file:', 'unknown shape type: box', 'id already exists: r', 'no such container: missing',
     'cannot ungroup top-level container: scene', 'scale factor must be positive', 'invalid number: 12abc', 'unknown attribute: onload',
