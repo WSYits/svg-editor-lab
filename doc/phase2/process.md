@@ -219,3 +219,9 @@
 - `node scripts/check-phase1.mjs`、`node scripts/check-box.mjs` 通过。禁用可选插件时基础会话与 final 逐字节一致；第 6.1 节 B 按相同插件集合比较 A/B 一致，保留第 15、16 节所述 Undo、排版和标签差异。命令会话见[输入](../transcript/commands.txt)，固定目录及输出摘要见[历史核验](ocp.md)。
 - `node scripts/check-ocp.mjs` 检查每个提交的父版本、真实路径、差异及新包清单，并分别从父版本重放 A/B。四次接入均保持内核、渲染器、加载器与既有插件不变。历史中四次都同时修改了组合根和配置，两个标签同一次接入。不能据独立重放认定已有方式 B 或逐标签独立提交。未改写历史。
 - `scripts/metrics.mjs` 仅细化插件职责，沿用原统计规则。复算 final 至 F，除脚本摘要外与留存报告一致。[final 至候选](../../docs/metrics/current.md)、[F 至候选](../../docs/metrics/after-framework.md)与 OCP 报告重跑均逐字节一致。未修改业务代码、测试或其他小组内容。尚无 `p2`，最终标签度量及提交级证据待处理。
+
+## 18. T8 本地独立演示与依赖图（2026-12-15）
+
+- 从 `phase2` 的 `0194e55` 开始，经用户授权，从 F 分别建立 `demo/cli-ocp-a` 和 `demo/cli-ocp-b`，各五个独立提交。按 stats、dir、box、类型标签、星号顺序接入，全部插件文件取自已验收版本。原分支历史保留，两条演示分支未合并、未推送。
+- [核验报告](ocp.md)记录十个 SHA 与复验命令。`node scripts/check-demo.mjs` 两次核验一致，真实提交分别构建，A 仅新增包并修改组合根，B 仅新增包并修改配置，各阶段输出与保存文件逐字节一致。弥补 T7 仅有重放证据的限制。远程复验需要取得这两条分支的 Git 对象。
+- 使用 PlantUML 1.2025.4 与 Smetana 在本地渲染并检查[重构前](images/cli-before.png)、[重构后](images/cli-after.png)两图。已回到 phase2。类型检查、构建、762 项测试和 Phase 1 三组兼容会话均通过。未改业务实现，未创建 p2。

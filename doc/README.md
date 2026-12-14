@@ -2,7 +2,7 @@
 
 2026-12-15 核验 `phase2` 的 `e0fadedbe7d4f1be812ce979ddfd9a7a6bd0196d`。本文只覆盖[任务书第二部分](../requirements/phase2.md)。下方[Phase 1 工程报告](#svg-editor-lab--phase-1-工程报告)保留 `final` 时的记录、路径与限制。
 
-**功能及兼容性回归通过，Git 交付证据仍有缺口。** 四次插件接入均保持内核、渲染器、加载器及已有插件零改动。每次提交同时改了代码装配和配置，无法作为方式 B 独立接入的提交证明。两种标签也在同一提交内。已用各自父版本分别重放 A/B，详见[历史差异及输出摘要](phase2/ocp.md)。本次未创建提交或 `p2`，不对其他小组的交付作结论。
+**功能及兼容性回归通过，T8 已补齐本地提交级证据。** 两条演示分支从同一框架基线出发，各自用五次独立提交接入五个插件。组合根与配置分别验证，两个标签逐个接入。详见[本地提交、会话与复验命令](phase2/ocp.md)。演示分支未推送，未创建 `p2`。
 
 ## 1. 扩展点清单
 
@@ -19,8 +19,11 @@
 
 箭头表示主要调用或依赖方向，省略无关辅助类。`final` 的分发器私有表登记 19 条命令，工厂直接认识六类图形，树维护模块构造 GroupShape。
 
+![重构前的模块依赖](phase2/images/cli-before.png)
+
 ```plantuml
 @startuml
+!pragma layout smetana
 title Phase 1 — final
 left to right direction
 component "main" as M
@@ -56,8 +59,11 @@ F --> G
 
 当前代码把 CLI 命令与候选文档上的编辑请求分开。内置命令通过 EditRequests 复用原有编辑操作。分组由默认分组 Provider 创建，TreeOwnership 统一检查成员关系。具体插件包只在组合根被选择。
 
+![重构后的模块依赖](phase2/images/cli-after.png)
+
 ```plantuml
 @startuml
+!pragma layout smetana
 title Phase 2 — CLI
 left to right direction
 component "main / defaults" as Root
@@ -161,7 +167,7 @@ Tree --> API : 容器约束
 
 ### Git 历史与开闭原则
 
-[逐提交差异及重放哈希](phase2/ocp.md)来自[核验脚本](../scripts/check-ocp.mjs)。脚本检查 F 是祖先，逐个运行 `git diff --name-status C^ C`，核实 src、plugins、Presenter、PluginLoader 和装配路径存在，确认新包原先不存在。排除新增包后，src 和 plugins 唯一变化为 `src/host/defaults.ts`。再排除该文件，差异为空。检查通用加载器未见按具体包名分支，具体包导入集中在组合根。
+[OCP 核验报告](phase2/ocp.md)区分两组证据。T7 用[历史核验脚本](../scripts/check-ocp.mjs)检查原开发历史并按选择重放。T8 用[演示提交核验脚本](../scripts/check-demo.mjs)直接导出十个真实提交，验证父链、包内容、差异白名单和 A/B 会话。下表保留原开发历史。
 
 |历史节点|新增插件|其他文件的用途|
 |---|---|---|
@@ -171,7 +177,7 @@ Tree --> API : 容器约束
 |`577e9a7`|shape-box|独立及集成测试、禁用接线、版本 B 命令与复验脚本|
 |`e0faded`|tree-box-label、tree-star|状态机及组合测试、禁用配置和标签独立构建复验|
 
-四次插件接入均更新过程记录、新包清单、组合根及根配置，无根依赖或锁文件变化。**方式 A 的运行源码边界成立。方式 B 的行为已验证，缺少独立的零源码改动提交。** 当前可见历史里两个标签共用一个提交，逐标签证据来自独立构建。按任务书提交判据验收时，仍需另行授权从相应父版本制作独立演示提交，保留现有历史。
+原开发分支的四次接入同时更新组合根和根配置，两个标签共用一次提交。T8 在 `demo/cli-ocp-a` 和 `demo/cli-ocp-b` 单独演示。每个 A 提交只新增一个插件包并改 `src/host/defaults.ts`，每个 B 提交只新增一个插件包并改 `plugins.config.json`。B 的整个 src 与 F 相同。核对加载器实现未见按具体包名分支。演示提交不合并回开发分支。
 
 ## 7. 复验、度量与交付边界
 
@@ -200,7 +206,7 @@ node scripts/check-ocp.mjs
 
 ### ADR 索引与过程
 
-六份决策均为 Accepted，文件内的待验证说明对应 T1 当时状态。实施、缺陷修复及实测结果按时间见[过程记录](phase2/process.md)，Git 证据限制见本报告第 6 节。
+六份决策均为 Accepted，文件内的待验证说明对应 T1 当时状态。实施、缺陷修复及实测结果按时间见[过程记录](phase2/process.md)，Git 历史与本地演示的区别见本报告第 6 节。
 
 |决策|实现或验证重点|
 |---|---|
