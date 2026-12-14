@@ -1,37 +1,55 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// Run from the T5 checkout. Each build takes its own copy of the pre-box sources.
+// Replay the original T5 selection from Git even after additional plugins are enabled.
+const t5 = '577e9a74e742a61d4bd230a5273d7b5bf26e651b';
 const base = '677a0d50c3e8ee7cf0ddc2d4121215894c1a0f6f';
 const plugin = 'plugins/shape-box';
+const typeLabel = 'plugins/tree-box-label';
+const star = 'plugins/tree-star';
 const input = readFileSync('doc/transcript/box.txt', 'utf8');
 const example = readFileSync('requirements/phase1.md', 'utf8').split('**版本 B：用复合图形')[1].split('```')[1];
 assert.equal(input, example.split('\n').filter(line => line.startsWith('svg> ')).map(line => line.slice(5)).join('\n') + '\n');
 mkdirSync('dist', { recursive: true });
 const root = mkdtempSync(resolve('dist/box-'));
-const original = join(root, 'before');
+const before = join(root, 'before');
 const cwd = join(root, 'session');
 const svg = join(cwd, 'flowchart-box.svg');
 try {
-  mkdirSync(original);
+  mkdirSync(before);
   mkdirSync(cwd);
-  execFileSync('tar', ['-x', '-C', original], { input: execFileSync('git', [
-    'archive', base, 'src', 'plugins', 'plugins.config.json', 'package.json', 'tsconfig.json',
-  ]) });
-  function build(mode, selection) {
-    const target = join(root, mode);
+  function extract(ref, path, ...paths) {
+    execFileSync('tar', ['-x', '-C', path], { input: execFileSync('git', ['archive', ref, ...paths]) });
+  }
+  const sources = ['src', 'plugins', 'plugins.config.json', 'package.json', 'tsconfig.json'];
+  const framework = join(root, 't5');
+  mkdirSync(framework);
+  extract(base, before, ...sources);
+  extract(t5, framework, ...sources);
+
+  function build(mode, original, packages) {
+    const selection = mode === 'A' ? 'src/host/defaults.ts' : 'plugins.config.json';
+    const target = mkdtempSync(join(root, mode));
     cpSync(original, target, { recursive: true });
-    cpSync(plugin, join(target, plugin), { recursive: true });
-    cpSync(selection, join(target, selection));
+    if (original === before) {
+      extract(t5, target, plugin, selection);
+    } else {
+      for (const pkg of packages) cpSync(pkg, join(target, pkg), { recursive: true });
+      // Select only the requested labels, leaving the other assembly path at T5.
+      const lines = readFileSync(selection, 'utf8').split('\n').filter(line =>
+        ![typeLabel, star].some(pkg => !packages.includes(pkg) && line.includes(pkg)));
+      writeFileSync(join(target, selection), lines.join('\n').replace(/,\n  \]/, '\n  ]'));
+    }
     const diff = spawnSync('git', ['diff', '--no-index', '--name-status', original, target], { encoding: 'utf8' });
     assert.equal(diff.status, 1, diff.stderr);
     const entries = diff.stdout.replaceAll(original + '/', '').replaceAll(target + '/', '').trim().split('\n');
     console.log(mode, entries);
-    assert.deepEqual(entries.filter(row => !row.startsWith('A\t' + plugin + '/')), ['M\t' + selection]);
-    assert(entries.includes('A\t' + plugin + '/package.json'));
+    const additions = row => packages.some(pkg => row.startsWith('A\t' + pkg + '/'));
+    assert.deepEqual(entries.filter(row => !additions(row)), ['M\t' + selection]);
+    for (const pkg of packages) assert(entries.includes('A\t' + pkg + '/package.json'));
     execFileSync('node_modules/.bin/tsc', ['-p', target], { stdio: 'inherit' });
     const args = [join(target, 'dist/src/main.js')];
     if (mode === 'B') args.push('--config', join(target, selection));
@@ -42,9 +60,13 @@ try {
     rmSync(svg);
     return { stdout: result.stdout, saved };
   }
-  const a = build('A', 'src/host/defaults.ts');
-  const b = build('B', 'plugins.config.json');
-  assert.deepEqual(a, b);
+  function compare(start, packages) {
+    const result = build('A', start, packages);
+    assert.deepEqual(result, build('B', start, packages));
+    console.log(packages.join(' + '), 'A=B', result.stdout.length, 'stdout bytes');
+    return result;
+  }
+  const a = compare(before, [plugin]);
   const output = a.stdout.toString();
   assert.doesNotMatch(output, /error:/);
   assert.match(output, /box#n2 moved by \(0,100\)\nundo completed/);
@@ -56,6 +78,17 @@ try {
   assert.match(xml, /<text id="n2-label" x="540" y="135">处理数据<\/text>/);
   for (const [name, data] of Object.entries(a)) {
     console.log(name, data.length, 'bytes A=B, SHA-256', createHash('sha256').update(data).digest('hex'));
+  }
+  // Check every line against the validated T5 session, adding only the expected suffixes.
+  for (const labels of [[typeLabel], [star], [typeLabel, star]]) {
+    const result = compare(framework, labels);
+    const expected = output.split('\n').map(line => {
+      if (labels.includes(typeLabel) && /g#n[12]$/.test(line)) line += ' (box)';
+      if (labels.includes(star) && /^(svg \(|[ │]*[└├]── )/u.test(line)) line += ' *';
+      return line;
+    }).join('\n');
+    assert.equal(result.stdout.toString(), expected);
+    assert.deepEqual(result.saved, a.saved);
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

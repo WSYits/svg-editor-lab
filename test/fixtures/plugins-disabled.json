@@ -2,6 +2,8 @@
   "plugins": [
     { "module": "../../plugins/command-stats", "enabled": false },
     { "module": "../../plugins/command-dir", "enabled": false },
-    { "module": "../../plugins/shape-box", "enabled": false }
+    { "module": "../../plugins/shape-box", "enabled": false },
+    { "module": "../../plugins/tree-box-label", "enabled": false },
+    { "module": "../../plugins/tree-star", "enabled": false }
   ]
 }

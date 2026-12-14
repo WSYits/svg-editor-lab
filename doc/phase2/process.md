@@ -204,3 +204,10 @@
 - `git diff --exit-code 677a0d5 -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/shape-box/**'` 返回 0，结合未跟踪文件清单确认内核、加载器、既有插件无变化。提交前用 [node scripts/check-box.mjs](../../scripts/check-box.mjs) 从同一 Git 起点导出两份源码，以 `git diff --no-index --name-status` 核对后独立编译。两份均只新增 shape-box 下五个文件，A 另改 `src/host/defaults.ts`，B 另改 `plugins.config.json`。工作区包含两种接线，正式提交级 OCP 证据仍须分别核验。
 - 同一空目录运行 [Phase 1 第 6.1 节版本 B](../transcript/box.txt) 全部 12 条命令。脚本核对移动、撤销、属性反馈和保存结果，确认 n2 位置恢复、保留新填充、标题恢复。A/B 逐字节相同，stdout 802 字节，SHA-256 `8aaf4d1c84e45704f46923b4b60754ea999dd3b6fbd3665d60fcba944a635aa5`；SVG 540 字节，SHA-256 `84d17b63868bf39327c9343f1dbf2782eb186b06df5e18d9842f8bacb2f78f06`。
 - 与任务书示例的差异：沿用 final 的树排版和 `undo completed`。现有快照历史不保存逆向摘要，按 ADR-004 保留通用反馈。T5 基础行显示 `g#id`，`(box)` 标签留待 T6 独立接入后再验收。
+
+## 16. T6 树标签（2026-12-15）
+
+- 起点 `577e9a74e742a61d4bd230a5273d7b5bf26e651b`。`tree-box-label` 按真实类型标注 `(box)`，降级组不标。`tree-star` 按 ADR-005 比较当前内容与保存基线，缓存仅属于标签实例。未保存画布及新节点立即标星，子节点变化向祖先传播，同级重排只标容器及祖先。两包仅引用公开契约，沿用既有逐行回调，按注册顺序组合，默认 `(box) *`。
+- [星号测试](../../test/modified-star.test.ts)与[类型及组合测试](../../test/box-label.test.ts)新增 6 项，覆盖元数据、保存及读写失败、撤销至保存点、重做、无变化编辑、删除、重挂、实例隔离、子树、分别启停和反向注册。禁用配置夹具加入两包。Node 24.22.3 下 `npm run typecheck`、`npm run build`、`npm test` 全通过，762 项通过，0 失败、0 跳过。`node scripts/check-phase1.mjs` 三组会话关闭可选插件后含 tree 的完整输出和 SVG 与 final 逐字节相同。
+- [复验脚本](../../scripts/check-box.mjs) 从 Git 固定 T5 版本重放原始无标签会话，再从上述起点分别加入单个标签及两包，逐组独立构建 A/B。第 6.1 节版本 B 的 12 条命令，单开类型标签输出 814 字节（仅 n1、n2 两行追加类型），单开星号 820 字节，两者并存 832 字节。每组 A/B 逐字节相同，逐行核对预期后缀。保存 SVG 均与 T5 的 540 字节相同。通用 Undo 反馈和 tree 排版沿用第 15 节约定。
+- `git diff --exit-code 577e9a7 -- src plugins ':(exclude)src/host/defaults.ts' ':(exclude)plugins/tree-star/**' ':(exclude)plugins/tree-box-label/**'` 返回 0。核对未跟踪文件及脚本的 `git diff --no-index --name-status`，每个标签独立新增三个包文件，A 仅另改 `src/host/defaults.ts`，B 仅另改 `plugins.config.json`。内核、渲染器、加载器与既有插件零修改。证据为提交前独立构建，两个正式接入提交的差异仍待核验。
