@@ -2,7 +2,8 @@ import { createRequire } from 'node:module';
 import { SvgDocument } from '../domain/SvgDocument.js';
 import { ShapeFactory } from '../domain/ShapeFactory.js';
 import { PreservedAttributes } from '../domain/PreservedAttributes.js';
-import type { Shape, AttributeValue } from '../domain/Shape.js';
+import type { ShapeProvider, SvgElementView, SvgShapeDescription } from '../extensions/ShapeProvider.js';
+import { Shape, type AttributeValue } from '../domain/Shape.js';
 
 // saxes 6 ships declarations incompatible with exactOptionalPropertyTypes / TS 7.
 // Keep the application strict; describe only the public runtime API used here.
@@ -51,15 +52,43 @@ export class SvgCodec {
   readonly #maxBytes: number;
   readonly #maxNodes: number;
   readonly #maxDepth: number;
-  readonly #factory = new ShapeFactory();
+  readonly shapes: ShapeFactory;
+  readonly #base = new Map<string, SvgShapeDescription>();
+  readonly #providers: readonly ShapeProvider[];
 
-  constructor(limits: SvgLimits = {}) {
+  constructor(providers: readonly ShapeProvider[], limits: SvgLimits = {}) {
+    this.#providers = Object.freeze([...providers]);
+    this.shapes = new ShapeFactory(this.#providers);
+    for (const provider of providers) {
+      const info = provider.describeSvg();
+      if (info.priority !== 'base') continue;
+      if (this.#base.has(info.tag)) throw new Error(`ambiguous SVG provider: ${info.tag}`);
+      this.#base.set(info.tag, info);
+    }
     this.#maxBytes = limits.maxBytes ?? 1024 * 1024;
     this.#maxNodes = limits.maxNodes ?? 10000;
     this.#maxDepth = limits.maxDepth ?? 64;
     for (const value of [this.#maxBytes, this.#maxNodes, this.#maxDepth]) {
       if (!Number.isSafeInteger(value) || value <= 0) throw new Error('SVG limits must be positive safe integers');
     }
+  }
+
+  #description(tag: string): SvgShapeDescription {
+    const info = this.#base.get(tag);
+    if (!info) throw new Error(`unknown shape type: ${tag} (is the plugin loaded?)`);
+    return info;
+  }
+
+  #match(element: SvgElementView): ShapeProvider {
+    for (const level of ['extension', 'base']) {
+      const matches = this.#providers.filter(provider => {
+        const info = provider.describeSvg();
+        return info.tag === element.tag && info.priority === level && provider.matchesSvg(element);
+      });
+      if (matches.length > 1) throw new Error(`ambiguous SVG provider: ${element.tag}`);
+      if (matches[0]) return matches[0];
+    }
+    throw new Error(`unsupported SVG element: ${element.tag}`);
   }
 
   decode(source: string): DecodedSvg {
@@ -107,8 +136,8 @@ export class SvgCodec {
       }
       assigned.set(node, id);
     }
-    const insert = (node: XmlElement, parentId?: string): void => {
-      const description = this.#factory.describeSvg(node.name);
+    const build = (node: XmlElement): Shape => {
+      const description = this.#description(node.name);
       const attributes: Record<string, AttributeValue> = {};
       const preserved = { ...node.attributes }; delete preserved.id;
       for (const name of description.numericAttributes) {
@@ -125,14 +154,21 @@ export class SvgCodec {
           delete preserved[name];
         }
       }
-      if (description.content === 'text') attributes.text = node.text;
       const id = assigned.get(node)!;
-      const shape = this.#factory.create(node.name, id, attributes);
-      shape.setPreservedAttributes(preserved);
-      document.insert(shape, parentId);
-      node.children.forEach(child => insert(child, id));
+      const metadata = new PreservedAttributes(preserved).values;
+      const view = Object.freeze({ id, tag: node.name, attributes: Object.freeze(attributes), preserved: metadata,
+        ...(description.content === 'text' ? { text: node.text } : {}) });
+      const provider = this.#match(view);
+      const children = Object.freeze(node.children.map(build));
+      const shape = provider.fromSvg(view, children, this.shapes.context);
+      if (!(shape instanceof Shape) || shape.id !== id || shape.type !== provider.type ||
+        shape.children.length !== children.length || children.some((child, i) => shape.children[i] !== child)) {
+        throw new Error(`invalid SVG provider result: ${provider.type}`);
+      }
+      shape.setPreservedAttributes(metadata);
+      return shape;
     };
-    root.children.forEach(node => insert(node));
+    for (const node of root.children) document.insert(build(node));
     return Object.freeze({ document, warnings: Object.freeze(warnings) });
   }
 
@@ -151,25 +187,44 @@ export class SvgCodec {
     const serialize = (shape: Shape, depth: number): void => {
       if (++nodes > this.#maxNodes) throw new Error('SVG node limit exceeded');
       if (depth > this.#maxDepth) throw new Error('SVG depth limit exceeded');
-      const description = this.#factory.describeSvg(shape.type);
-      this.#id(shape.id);
-      const attributes = { ...shape.getAttributes(), ...shape.getPreservedAttributes() };
-      const text = attributes.text; delete attributes.text;
-      // CLI accepts opaque paint strings; this SVG subset rejects references.
-      for (const name of ['fill', 'stroke']) {
-        const value = attributes[name];
-        if (value !== undefined) PreservedAttributes.assertPaint(String(value));
+      const provider = this.shapes.provider(shape.type);
+      const { tag, attributes: fields, text } = provider.toSvg(shape);
+      const description = this.#description(tag);
+      if (tag !== provider.describeSvg().tag || (description.content === 'text' ? typeof text !== 'string' : text !== undefined)) {
+        throw new Error(`invalid SVG content: ${shape.type}`);
       }
+      this.#id(shape.id);
+      const attributes: Record<string, AttributeValue> = { id: shape.id };
+      const metadata = { ...shape.getPreservedAttributes() };
+      for (const name of description.numericAttributes) {
+        if (!Number.isFinite(fields[name])) throw new Error(`invalid SVG number: ${name}`);
+      }
+      for (const [name, value] of Object.entries(fields)) {
+        if (description.numericAttributes.includes(name)) attributes[name] = value;
+        else if (name === 'fill' || name === 'stroke') {
+          if (typeof value !== 'string') throw new Error('invalid SVG paint');
+          PreservedAttributes.assertPaint(value);
+          attributes[name] = value;
+        } else if (name === 'stroke-width') {
+          if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('invalid stroke-width');
+          attributes[name] = value;
+        } else {
+          if (typeof value !== 'string' || !name.startsWith('data-') ||
+            (Object.hasOwn(metadata, name) && metadata[name] !== value)) throw new Error(`invalid SVG attribute: ${name}`);
+          metadata[name] = value;
+        }
+      }
+      Object.assign(attributes, new PreservedAttributes(metadata).values);
       if (description.content !== 'container' && shape.children.length > 0) throw new Error('non-container SVG node has children');
       const hasBody = description.content === 'text' || shape.children.length > 0;
-      append(`<${shape.type}${this.#attributes(attributes)}${hasBody ? '>' : '/>'}`);
+      append(`<${tag}${this.#attributes(attributes)}${hasBody ? '>' : '/>'}`);
       if (description.content === 'text') {
         const content = String(text ?? '');
         if (content !== '' && ++nodes > this.#maxNodes) throw new Error('SVG node limit exceeded');
         append(this.#escape(content, false));
       }
       else shape.children.forEach(child => serialize(child, depth + 1));
-      if (hasBody) append(`</${shape.type}>`);
+      if (hasBody) append(`</${tag}>`);
     };
     append(`<?xml version="1.0" encoding="UTF-8"?>\n<svg${this.#attributes(rootAttributes)}>`);
     document.roots.forEach(shape => serialize(shape, 2));
@@ -200,9 +255,9 @@ export class SvgCodec {
       const parent = stack.at(-1);
       if (!parent && tag.local !== 'svg') throw new Error('expected SVG root element');
       if (parent) {
-        const content = parent === root ? 'container' : this.#factory.describeSvg(parent.name).content;
+        const content = parent === root ? 'container' : this.#description(parent.name).content;
         if (content !== 'container') throw new Error(`unsupported child element inside <${parent.name}>`);
-        this.#factory.describeSvg(tag.local); // Factory is the sole graphic type registry.
+        this.#description(tag.local);
       }
       const attributes: Record<string, string> = {};
       for (const attribute of Object.values(tag.attributes)) {
@@ -227,7 +282,7 @@ export class SvgCodec {
       const node = stack.at(-1);
       if (!node && value.trim() === '') return;
       countNode();
-      const content = node && node !== root ? this.#factory.describeSvg(node.name).content : 'container';
+      const content = node && node !== root ? this.#description(node.name).content : 'container';
       if (node && content === 'text') node.text += value;
       else if (value.trim() !== '') throw new Error('unexpected text outside a text element');
     };

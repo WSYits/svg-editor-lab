@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CommandDispatcher } from '../src/cli/CommandDispatcher.js';
@@ -7,7 +8,7 @@ import { EditorSession } from '../src/application/EditorSession.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
 
 function fixture(): { s: EditorService; d: CommandDispatcher } {
-  const s = new EditorService(new EditorSession(new SvgDocument(400, 300), 'kept.svg'));
+  const s = new EditorService(builtins, new EditorSession(new SvgDocument(400, 300), 'kept.svg'));
   const d = new CommandDispatcher(s);
   for (const line of ['create g g', 'create rect r 1 2 3 4 red in g', 'create text t 5 6 "hello" in g']) d.dispatch(line);
   d.dispatch('move r 1 0'); d.dispatch('set t text "after"'); d.dispatch('undo');
@@ -26,7 +27,7 @@ for (const [line, type, expected] of [
 ] as const) {
   for (const nested of [false, true]) {
     test(`generic creation parsing: ${type}, nested=${nested}`, () => {
-      const s = new EditorService(); const d = new CommandDispatcher(s); d.dispatch('init');
+      const s = new EditorService(builtins); const d = new CommandDispatcher(s); d.dispatch('init');
       d.dispatch('create g parent'); d.dispatch(line + (nested ? ' in parent' : ''));
       const shape = s.getShapeView(expected.id);
       assert.equal(shape.type, type); assert.deepEqual(shape.attributes, expected);
@@ -35,7 +36,7 @@ for (const [line, type, expected] of [
   }
 }
 test('all memory commands share the existing execution/history chain', () => {
-  const s = new EditorService(); const d = new CommandDispatcher(s);
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s);
   assert.equal(d.dispatch('init 400 300'), 'canvas 400x300 created');
   d.dispatch('create g outer'); d.dispatch('create g target in outer');
   d.dispatch('create rect r 1 2 3 4 in outer'); d.dispatch('create text t 5 6 "hello" in outer');
@@ -58,7 +59,7 @@ test('all memory commands share the existing execution/history chain', () => {
   assert.throws(() => d.dispatch('undo'), /nothing to undo/);
 });
 test('quoted in, empty text, escaped text and hex colors are preserved as values', () => {
-  const s = new EditorService(); const d = new CommandDispatcher(s); d.dispatch('init'); d.dispatch('create g g');
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s); d.dispatch('init'); d.dispatch('create g g');
   d.dispatch('create text t 1 2 "in" in g'); assert.equal(s.getShapeView('t').attributes.text, 'in');
   d.dispatch('create text empty 0 0 ""'); assert.equal(s.getShapeView('empty').attributes.text, '');
   d.dispatch('create text label 0 0 "in"'); assert.equal(s.getShapeView('label').attributes.text, 'in');
@@ -79,7 +80,7 @@ for (const value of ['12abc', 'Infinity', 'NaN', '0x10', '0b10', '1_000', '1e309
   });
 }
 test('strict decimals accept signs, fractions and exponents', () => {
-  const s = new EditorService(); const d = new CommandDispatcher(s);
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s);
   d.dispatch('init 1e3 +2E2'); d.dispatch('create rect r -.5 +.25 3. 4e-1'); d.dispatch('move r +1e1 -2.5');
   assert.deepEqual(s.getShapeView('r').attributes, { id: 'r', x: 9.5, y: -2.25, width: 3, height: .4 });
 });
@@ -105,7 +106,7 @@ for (const line of ['create box b', 'create Rect b', 'create rect r 0 0 1 1', 'c
   });
 }
 test('error priority is lexical, unknown name, then known-command no-document before arity/numbers', () => {
-  const s = new EditorService(); const d = new CommandDispatcher(s); const before = capture(s);
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s); const before = capture(s);
   assert.throws(() => d.dispatch('move "unfinished'), /unterminated/);
   assert.throws(() => d.dispatch('unknown bad'), /unknown command: unknown/);
   for (const syntax of d.getHelpSyntaxes()) {
@@ -116,7 +117,7 @@ test('error priority is lexical, unknown name, then known-command no-document be
   assert.match(d.dispatch('help'), /create/); d.dispatch('init'); assert.equal(s.hasDocument, true);
 });
 test('blank/comment/help/query do not change disabled history, and malformed input does not prevent later calls', () => {
-  const s = new EditorService(); const d = new CommandDispatcher(s); d.dispatch('init'); const before = capture(s);
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s); d.dispatch('init'); const before = capture(s);
   for (const line of ['', '\t ', '  # ignored "', 'help', 'tree', 'canvas']) d.dispatch(line);
   assert.throws(() => d.dispatch('set "'), /unterminated/); assert.deepEqual(capture(s), before);
   d.dispatch('create g g'); assert.equal(s.getHistoryStatus().disabled, false);

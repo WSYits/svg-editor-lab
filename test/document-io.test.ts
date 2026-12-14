@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as fs from 'node:fs';
@@ -12,9 +13,9 @@ import { SetAttributeCommand } from '../src/application/commands/SetAttributeCom
 import { GroupCommand } from '../src/application/commands/GroupCommand.js';
 import { UngroupCommand } from '../src/application/commands/UngroupCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
 import type { Shape } from '../src/domain/Shape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 import { SvgCodec } from '../src/svg/SvgCodec.js';
@@ -31,14 +32,14 @@ function document(): SvgDocument {
   doc.insert(new GroupShape('outer', [new GroupShape('inner', [text]), new RectShape('r', 1, 2, 3, 4)]));
   doc.setPreservedAttributes({ 'data-root': 'root' }); return doc;
 }
-function seeded(files: FileStore = new LocalFileStore(), codec = new SvgCodec()): EditorService {
-  const service = new EditorService(new EditorSession(document(), 'original.svg'), new HistoryManager(), files, codec);
+function seeded(files: FileStore = new LocalFileStore(), codec = new SvgCodec(builtins.all('shapes'))): EditorService {
+  const service = new EditorService(builtins, new EditorSession(document(), 'original.svg'), new HistoryManager(), files, codec);
   service.execute(new MoveCommand('r', 1, 0)); service.execute(new SetAttributeCommand('t', 'text', 'changed'));
   service.undo(); return service;
 }
 function capture(service: EditorService): unknown {
   const doc = service.getDocumentSnapshot();
-  return { xml: doc ? new SvgCodec().encode(doc) : undefined, path: service.defaultSavePath, history: service.getHistoryStatus() };
+  return { xml: doc ? new SvgCodec(builtins.all('shapes')).encode(doc) : undefined, path: service.defaultSavePath, history: service.getHistoryStatus() };
 }
 function boundary(service: EditorService): void {
   assert.deepEqual(service.getHistoryStatus(), { undoCount: 0, redoCount: 0, disabled: true, canUndo: false, canRedo: false });
@@ -61,7 +62,7 @@ function invariants(doc: SvgDocument): void {
 
 test('real save new/overwrite/alternate/default paths round trip full tree and metadata', t => {
   const directory = fixture(t); const path = join(directory, '中文 空格.svg'); const alternate = join(directory, 'alternate.svg');
-  const service = seeded(); const codec = new SvgCodec(); const xml = codec.encode(service.getDocumentSnapshot()!);
+  const service = seeded(); const codec = new SvgCodec(builtins.all('shapes')); const xml = codec.encode(service.getDocumentSnapshot()!);
   const result = service.save(path); assert.equal(result.summary, `saved to ${path} (4 elements)`);
   assert.deepEqual(result.warnings, []); assert.equal(service.defaultSavePath, path); boundary(service);
   assert.equal(fs.readFileSync(path, 'utf8'), xml);
@@ -74,7 +75,7 @@ test('real save new/overwrite/alternate/default paths round trip full tree and m
 test('read without an existing document imports missing ids and stable warnings only on success', t => {
   const directory = fixture(t); const path = join(directory, 'other.svg');
   fs.copyFileSync('test/fixtures/svg/task-other.svg', path);
-  const service = new EditorService(undefined, undefined, new LocalFileStore());
+  const service = new EditorService(builtins, undefined, undefined, new LocalFileStore());
   const result = service.read(path); assert.equal(result.summary, `read ${path} (7 elements)`);
   assert.deepEqual(result.warnings, ['warning: assigned id rect1 to unnamed <rect>']);
   assert.throws(() => Object.assign(result.warnings, { 0: 'pollution' }), TypeError);
@@ -90,7 +91,7 @@ test('read and save relative paths preserve the supplied path and resolve from c
   assert.ok(fs.existsSync(path));
 });
 test('read replaces both history branches; subsequent failure/query/success/undo/redo obey boundary rules and path', t => {
-  const directory = fixture(t); const path = join(directory, 'input.svg'); fs.writeFileSync(path, new SvgCodec().encode(document()));
+  const directory = fixture(t); const path = join(directory, 'input.svg'); fs.writeFileSync(path, new SvgCodec(builtins.all('shapes')).encode(document()));
   const service = seeded(); service.read(path); boundary(service);
   const before = capture(service); assert.throws(() => service.execute(new MoveCommand('missing', 1, 0)), /no such shape/);
   service.getTreeView(); service.getCanvasSize(); assert.deepEqual(capture(service), before);
@@ -110,7 +111,7 @@ test('save boundary re-enables only after successful edit and never reverts defa
   service.redo(); assert.equal(service.defaultSavePath, path);
 });
 test('read/structure edits/undo/redo/save/read maintain semantic state and independent ownership', t => {
-  const directory = fixture(t); const input = join(directory, 'in.svg'); const output = join(directory, 'out.svg'); const codec = new SvgCodec();
+  const directory = fixture(t); const input = join(directory, 'in.svg'); const output = join(directory, 'out.svg'); const codec = new SvgCodec(builtins.all('shapes'));
   fs.writeFileSync(input, codec.encode(document())); const service = seeded(); service.read(input);
   service.execute(new GroupCommand('mixed', ['t', 'r'])); const grouped = codec.encode(service.getDocumentSnapshot()!);
   service.execute(new UngroupCommand('mixed')); service.undo(); assert.equal(codec.encode(service.getDocumentSnapshot()!), grouped);
@@ -123,13 +124,13 @@ test('read/structure edits/undo/redo/save/read maintain semantic state and indep
 });
 test('no-document and no-default-path errors occur without disk operations', () => {
   const files: FileStore = { read() { throw new Error('unexpected read'); }, write() { throw new Error('unexpected write'); } };
-  const service = new EditorService(undefined, undefined, files);
+  const service = new EditorService(builtins, undefined, undefined, files);
   assert.throws(() => service.save(), { message: "no document. use 'init' or 'read' first" });
   service.init(); const before = capture(service);
   assert.throws(() => service.save(), { message: 'no save path. provide a file path' }); assert.deepEqual(capture(service), before);
 });
 test('unconfigured service cannot announce a fake file success', () => {
-  const service = new EditorService(); assert.throws(() => service.read('a.svg'), /not configured/);
+  const service = new EditorService(builtins); assert.throws(() => service.read('a.svg'), /not configured/);
   service.init(); const before = capture(service); assert.throws(() => service.save('a.svg'), /not configured/);
   assert.deepEqual(capture(service), before);
 });
@@ -145,5 +146,5 @@ test('a consumer/output failure after save cannot roll back or relabel the succe
   const result = service.save(path);
   assert.throws(() => { assert.match(result.summary, /^saved to /); throw new Error('consumer output failed'); }, /consumer output/);
   assert.equal(service.defaultSavePath, path); boundary(service);
-  assert.equal(new SvgCodec().encode(service.getDocumentSnapshot()!), fs.readFileSync(path, 'utf8'));
+  assert.equal(new SvgCodec(builtins.all('shapes')).encode(service.getDocumentSnapshot()!), fs.readFileSync(path, 'utf8'));
 });

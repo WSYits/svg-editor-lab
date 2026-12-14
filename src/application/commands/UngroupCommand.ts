@@ -12,6 +12,6 @@ export class UngroupCommand extends Command {
 
   execute(candidate: SvgDocument): CommandResult {
     const group = candidate.ungroup(this.#id);
-    return new CommandResult(`g#${group.id} ungrouped`);
+    return new CommandResult(`${group.type}#${group.id} ungrouped`);
   }
 }

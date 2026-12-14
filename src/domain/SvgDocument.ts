@@ -1,6 +1,6 @@
 import { PreservedAttributes } from './PreservedAttributes.js';
 import { Shape } from './Shape.js';
-import type { GroupShape } from './GroupShape.js';
+import type { ContainerShape } from './ContainerShape.js';
 import { TreeOwnership } from './TreeOwnership.js';
 
 export class SvgDocument {
@@ -36,7 +36,7 @@ export class SvgDocument {
     return TreeOwnership.findById(this, id);
   }
 
-  parentOf(id: string): GroupShape | undefined {
+  parentOf(id: string): ContainerShape | undefined {
     return TreeOwnership.parentOf(this, id);
   }
 
@@ -60,11 +60,11 @@ export class SvgDocument {
     TreeOwnership.back(this, id);
   }
 
-  group(newId: string, ids: readonly string[]): GroupShape {
-    return TreeOwnership.group(this, newId, ids);
+  group(newId: string, ids: readonly string[], createGroup: (id: string) => ContainerShape): ContainerShape {
+    return TreeOwnership.group(this, newId, ids, createGroup);
   }
 
-  ungroup(id: string): GroupShape {
+  ungroup(id: string): ContainerShape {
     return TreeOwnership.ungroup(this, id);
   }
 

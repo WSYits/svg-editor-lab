@@ -1,21 +1,20 @@
-import { Shape, type AttributeValue } from './Shape.js';
+import { Shape, type AttributeValue } from '../../src/extensions/index.js';
 
-export class EllipseShape extends Shape {
-  #geometry: { cx: number; cy: number; rx: number; ry: number };
+export class CircleShape extends Shape {
+  #geometry: { cx: number; cy: number; r: number };
 
-  constructor(id: string, cx: number, cy: number, rx: number, ry: number, fill?: string) {
+  constructor(id: string, cx: number, cy: number, r: number, fill?: string) {
     super(id);
     this.#geometry = {
       cx: this.requireNumber(cx, 'cx'),
       cy: this.requireNumber(cy, 'cy'),
-      rx: this.requireNumber(rx, 'rx', true),
-      ry: this.requireNumber(ry, 'ry', true),
+      r: this.requireNumber(r, 'r', true),
     };
     if (fill !== undefined) this.setAttribute('fill', fill);
   }
 
   get type(): string {
-    return 'ellipse';
+    return 'circle';
   }
 
   move(dx: number, dy: number): void {
@@ -24,8 +23,7 @@ export class EllipseShape extends Shape {
     const next = {
       cx: this.requireNumber(this.#geometry.cx + dx, 'cx'),
       cy: this.requireNumber(this.#geometry.cy + dy, 'cy'),
-      rx: this.#geometry.rx,
-      ry: this.#geometry.ry,
+      r: this.#geometry.r,
     };
     this.#geometry = next;
   }
@@ -35,14 +33,13 @@ export class EllipseShape extends Shape {
     const next = {
       cx: this.requireNumber(this.#geometry.cx * factor, 'cx'),
       cy: this.requireNumber(this.#geometry.cy * factor, 'cy'),
-      rx: this.requireNumber(this.#geometry.rx * factor, 'rx', true),
-      ry: this.requireNumber(this.#geometry.ry * factor, 'ry', true),
+      r: this.requireNumber(this.#geometry.r * factor, 'r', true),
     };
     this.#geometry = next;
   }
 
-  clone(): EllipseShape {
-    const copy = new EllipseShape(this.id, this.#geometry.cx, this.#geometry.cy, this.#geometry.rx, this.#geometry.ry);
+  clone(): CircleShape {
+    const copy = new CircleShape(this.id, this.#geometry.cx, this.#geometry.cy, this.#geometry.r);
     this.copyCommonStateTo(copy);
     return copy;
   }
@@ -55,7 +52,7 @@ export class EllipseShape extends Shape {
     if (!Object.hasOwn(this.#geometry, attribute)) {
       throw new Error(`unknown attribute: ${attribute}`);
     }
-    const next = this.requireNumber(value, attribute, ['rx', 'ry'].includes(attribute));
+    const next = this.requireNumber(value, attribute, attribute === 'r');
     this.#geometry = { ...this.#geometry, [attribute]: next };
   }
 }

@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorService } from '../src/application/EditorService.js';
@@ -8,9 +9,9 @@ import { CommandResult } from '../src/application/CommandResult.js';
 import { MoveCommand } from '../src/application/commands/MoveCommand.js';
 import { SetAttributeCommand } from '../src/application/commands/SetAttributeCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import type { Shape } from '../src/domain/Shape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 
@@ -39,7 +40,7 @@ function capture(service: EditorService): unknown {
     history: service.getHistoryStatus(), document: document ? tree(document) : undefined };
 }
 function seeded(disabled = false): EditorService {
-  const service = new EditorService(new EditorSession(fixture(), 'original.svg'));
+  const service = new EditorService(builtins, new EditorSession(fixture(), 'original.svg'));
   service.execute(new MoveCommand('r', 1, 0));
   service.execute(new SetAttributeCommand('t', 'text', 'changed'));
   service.undo();
@@ -62,7 +63,7 @@ function preservedBranch(service: EditorService, disabled: boolean): void {
 
 for (const dimensions of [undefined, [320, 240] as const]) {
   test(`init creates an empty document from no document: ${dimensions ?? 'default'}`, () => {
-    const service = new EditorService();
+    const service = new EditorService(builtins);
     service.init(...(dimensions ?? []));
     assert.deepEqual(service.getCanvasSize(), { width: dimensions?.[0] ?? 800, height: dimensions?.[1] ?? 600 });
     assert.deepEqual(service.getDocumentSnapshot()!.roots, []);
@@ -96,7 +97,7 @@ for (const size of [[300, 200], [640, 480]] as const) {
   });
 }
 test('no-document canvas calls reject before dimension checks; failed init preserves empty session', () => {
-  const service = new EditorService(); const before = capture(service);
+  const service = new EditorService(builtins); const before = capture(service);
   assert.throws(() => service.getCanvasSize(), { message: "no document. use 'init' or 'read' first" });
   assert.throws(() => service.resizeCanvas(-1, 0), /no document/);
   assert.throws(() => service.init(-1, 1), /positive/);

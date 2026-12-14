@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Shape } from '../src/domain/Shape.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 
 function assertNodes(actual: readonly Shape[], expected: readonly Shape[]): void {
@@ -192,7 +192,7 @@ test('ungroup composes with reparenting, ordering, grouping, deletion and indepe
   doc.front('b');
   assertNodes(receiver.children, [a, b]);
   assertConsistent(doc);
-  const combined = doc.group('combined', ['b', 'a']);
+  const combined = doc.group('combined', ['b', 'a'], id => new GroupShape(id));
   assertNodes(combined.children, [a, b]);
   assertConsistent(doc);
   doc.ungroup('combined');
@@ -227,7 +227,7 @@ test('ungroup after cross-parent grouping promotes into the current parent inste
   const doc = new SvgDocument();
   doc.insert(parent);
   const attributes = [a, b].map(node => node.getAttributes());
-  const group = doc.group('combined', ['b', 'a']);
+  const group = doc.group('combined', ['b', 'a'], id => new GroupShape(id));
   assertNodes(parent.children, [group, left, right]);
   doc.ungroup('combined');
   assertNodes(parent.children, [a, b, left, right]);

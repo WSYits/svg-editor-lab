@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorService } from '../src/application/EditorService.js';
@@ -9,8 +10,8 @@ import { GroupCommand } from '../src/application/commands/GroupCommand.js';
 import { UngroupCommand } from '../src/application/commands/UngroupCommand.js';
 import { SetAttributeCommand } from '../src/application/commands/SetAttributeCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
 import type { Shape } from '../src/domain/Shape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 
@@ -36,7 +37,7 @@ function assertDisabled(service: EditorService): void {
 test('canvas boundary, failed edit, query, successful edit, Undo exhaustion and Redo form a complete workflow', () => {
   const document = new SvgDocument(640, 480);
   document.insert(new GroupShape('g', [new RectShape('r', 1, 2, 3, 4, 'red')]));
-  const service = new EditorService(new EditorSession(document, 'original.svg'));
+  const service = new EditorService(builtins, new EditorSession(document, 'original.svg'));
   service.execute(new MoveCommand('r', 10, 20));
   service.execute(new SetAttributeCommand('g', 'stroke', 'blue'));
   service.undo();
@@ -62,7 +63,7 @@ test('canvas boundary, failed edit, query, successful edit, Undo exhaustion and 
 
 test('init establishes an empty baseline for mixed structural/geometric edits and repeated initialization', () => {
   const old = new SvgDocument(); old.insert(new RectShape('old', 1, 2, 3, 4));
-  const service = new EditorService(new EditorSession(old, 'old.svg'));
+  const service = new EditorService(builtins, new EditorSession(old, 'old.svg'));
   service.execute(new MoveCommand('old', 1, 1));
   service.init(400, 300); assertDisabled(service);
   const states = [state(service)];
@@ -86,7 +87,7 @@ test('init establishes an empty baseline for mixed structural/geometric edits an
 test('external input, old sessions and output snapshots remain independent across document boundaries and recovery', () => {
   const input = new SvgDocument(640, 480); const original = new RectShape('r', 1, 2, 3, 4);
   input.insert(new GroupShape('g', [original]));
-  const session = new EditorSession(input, 'original.svg'); const service = new EditorService(session);
+  const session = new EditorSession(input, 'original.svg'); const service = new EditorService(builtins, session);
   const exposed = service.getDocumentSnapshot()!;
   service.resizeCanvas(100, 200); const baseline = state(service);
   input.resize(10, 20); original.move(100, 100);

@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import test from 'node:test';
@@ -25,7 +26,7 @@ for (const [name, source] of [
     // These are real code units, not a literal backslash-u escape sequence.
     assert.equal(high.length, 1); assert.equal(high.charCodeAt(0), 0xd800);
     assert.equal(low.length, 1); assert.equal(low.charCodeAt(0), 0xdc00);
-    assert.throws(() => new SvgCodec().decode(source), { message: 'invalid XML 1.0 character' });
+    assert.throws(() => new SvgCodec(builtins.all('shapes')).decode(source), { message: 'invalid XML 1.0 character' });
   });
 }
 
@@ -37,13 +38,13 @@ test('invalid characters are rejected before parser execution and domain constru
   const parser = t.mock.method(SaxesParser.prototype, 'write', () => { throw new Error('parser must not run'); });
   const domain = t.mock.method(TreeOwnership, 'initializeDocument', () => { throw new Error('document must not be constructed'); });
   for (const source of [text(high + 'A'), svg(`<!--${high}A-->`), text(`<![CDATA[${high}A]]>`)]) {
-    assert.throws(() => new SvgCodec().decode(source), { message: 'invalid XML 1.0 character' });
+    assert.throws(() => new SvgCodec(builtins.all('shapes')).decode(source), { message: 'invalid XML 1.0 character' });
   }
   assert.equal(parser.mock.callCount(), 0); assert.equal(domain.mock.callCount(), 0);
 });
 
 test('byte-limit validation still precedes XML character validation', () => {
-  assert.throws(() => new SvgCodec({ maxBytes: 1 }).decode(text(high + 'A')), { message: 'SVG byte limit exceeded' });
+  assert.throws(() => new SvgCodec(builtins.all('shapes'), { maxBytes: 1 }).decode(text(high + 'A')), { message: 'SVG byte limit exceeded' });
 });
 
 for (const [name, value] of [
@@ -52,7 +53,7 @@ for (const [name, value] of [
   ['supplementary XML range boundaries', String.fromCodePoint(0x10000, 0x10ffff)],
 ] as const) {
   test(`legal Unicode preserves semantic state through decode/encode/decode: ${name}`, () => {
-    const codec = new SvgCodec(); const first = codec.decode(text(value));
+    const codec = new SvgCodec(builtins.all('shapes')); const first = codec.decode(text(value));
     const second = codec.decode(codec.encode(first.document));
     const firstText = first.document.findById('t')!; const secondText = second.document.findById('t')!;
     assert.equal(firstText.getAttribute('text'), value); assert.equal(secondText.getAttribute('text'), value);

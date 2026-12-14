@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Presenter } from '../src/cli/Presenter.js';
@@ -6,7 +7,7 @@ import { EditorService } from '../src/application/EditorService.js';
 import { CommandResult } from '../src/application/CommandResult.js';
 
 function fixture(): EditorService {
-  const s = new EditorService(); const d = new CommandDispatcher(s);
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s);
   for (const line of ['init 400 300', 'create g g', 'create circle c 10 20 3 red in g',
     'create g inner in g', 'create text t 1 2 "hello world" in inner', 'create rect r 1 2 3 4']) d.dispatch(line);
   return s;
@@ -24,7 +25,7 @@ test('subtree has no canvas wrapper and show includes real parent plus explicit 
   assert.equal(p.show(s.getShapeView('r')), 'rect#r  parent=svg\n  x=1 y=2 w=3 h=4');
 });
 test('empty document and empty group format without invented attributes', () => {
-  const s = new EditorService(); s.init(); const p = new Presenter();
+  const s = new EditorService(builtins); s.init(); const p = new Presenter();
   assert.equal(p.tree(s.getTreeView()), 'svg (800x600)');
   new CommandDispatcher(s).dispatch('create g empty');
   assert.equal(p.show(s.getShapeView('empty')), 'g#empty  parent=svg');
@@ -37,7 +38,7 @@ test('error prefix belongs only to Presenter; summary and error escape controls 
   assert.equal(p.canvas({ width: 1.5, height: 2 }), 'canvas 1.5x2');
 });
 test('text and identifiers cannot inject new tree lines or terminal control escapes', () => {
-  const s = new EditorService(); const d = new CommandDispatcher(s); d.dispatch('init');
+  const s = new EditorService(builtins); const d = new CommandDispatcher(s); d.dispatch('init');
   d.dispatch('create text "t\u001b" 1 2 "a\n\u2028b"');
   const output = new Presenter().tree(s.getTreeView());
   assert.equal(output.split('\n').length, 2); assert.equal(output.includes('\u001b'), false); assert.equal(output.includes('\u2028'), false);

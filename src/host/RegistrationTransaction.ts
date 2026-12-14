@@ -69,6 +69,13 @@ export class RegistrationTransaction {
             typeof p.optional !== 'boolean') || new Set(parameters.map(p => p.name)).size !== parameters.length) {
           throw new Error('invalid shape description');
         }
+        // Once the built-in XML vocabulary is installed, extensions must
+        // encode through it so files remain readable without the plugin.
+        const bases = this.#base.all('shapes').map(p => p.describeSvg()).filter(d => d.priority === 'base');
+        if (bases.length && (svg.priority === 'base' || item.defaultGroup ||
+          !bases.some(d => d.tag === svg.tag && d.content === svg.content))) {
+          throw new Error('incompatible SVG description');
+        }
       } else if (category === 'attributes') {
         if (typeof item.handles !== 'function' || typeof item.apply !== 'function') throw new Error('invalid attribute handler');
       } else if (typeof item.decorate !== 'function') throw new Error('invalid tree decorator');

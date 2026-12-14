@@ -1,17 +1,18 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorService } from '../src/application/EditorService.js';
 import { EditorSession } from '../src/application/EditorSession.js';
 import { MoveCommand } from '../src/application/commands/MoveCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 
 function service(): EditorService {
   const doc = new SvgDocument(400, 300);
   doc.insert(new GroupShape('g', [new RectShape('r', 1, 2, 3, 4), new TextShape('t', 5, 6, 'hello')]));
-  return new EditorService(new EditorSession(doc, 'original.svg'));
+  return new EditorService(builtins, new EditorSession(doc, 'original.svg'));
 }
 test('full/subtree/shape projections preserve hierarchy, geometry, explicit attributes and parent', () => {
   const s = service(); const view = s.getTreeView();
@@ -55,7 +56,7 @@ test('query snapshot preparation failure does not change formal state or disable
   spy.mock.restore(); assert.deepEqual(s.getTreeView(), before); assert.deepEqual(s.getHistoryStatus(), history);
 });
 test('no-document queries reject; creation metadata remains available before init', () => {
-  const s = new EditorService();
+  const s = new EditorService(builtins);
   assert.throws(() => s.getTreeView(), /no document/); assert.throws(() => s.getShapeView('r'), /no document/);
   assert.throws(() => s.getAttributeKind('r', 'x'), /no document/);
   assert.equal(s.getCreationDescription('g').parameters.length, 0);

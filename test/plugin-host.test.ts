@@ -1,9 +1,10 @@
+import { EditRequests } from '../src/application/EditRequests.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PluginHost } from '../src/host/PluginHost.js';
 import { PluginManifest } from '../src/host/PluginManifest.js';
 import type { AttributeHandler, Plugin, PluginContext, ShapeProvider, TreeDecorator } from '../src/extensions/index.js';
-import { RectShape } from '../src/domain/RectShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
 import { ProbeCommand } from '../plugins/test-probe/ProbeCommand.js';
 
 class TestProvider implements ShapeProvider {
@@ -31,6 +32,8 @@ class TestDecorator implements TreeDecorator {
 
 const canvas = { width: 1, height: 1, preserved: {}, children: [] };
 const queries = {
+  edits: new EditRequests(),
+  getTreeView: (): never => assert.fail(), getCanvasSize: (): never => assert.fail(),
   getDocument: () => canvas,
   getShapeView: (): never => { throw new Error('empty'); },
   getCreationTypes: () => [],

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Shape } from '../src/domain/Shape.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 
 function assertNodes(actual: readonly Shape[], expected: readonly Shape[]): void {
@@ -25,7 +25,7 @@ for (const noncontiguous of [false, true]) {
     const selected = noncontiguous ? [a, c] : [b, c];
     const before = selected.map(shape => shape.getAttributes());
     const requested = Object.freeze(noncontiguous ? ['c', 'a'] : ['c', 'b']);
-    const group = doc.group('new', requested);
+    const group = doc.group('new', requested, id => new GroupShape(id));
     assert.ok(group instanceof GroupShape);
     assertNodes(group.children, selected);
     assertNodes(parent.children, noncontiguous ? [group, b, d] : [a, group, d]);
@@ -48,7 +48,7 @@ for (const selectGroup of [false, true]) {
     const target: Shape = selectGroup ? new GroupShape('target', [leaf]) : leaf;
     const after = new GroupShape('after');
     for (const node of [before, target, after]) doc.insert(node);
-    const grouped = doc.group('wrapped', [target.id]);
+    const grouped = doc.group('wrapped', [target.id], id => new GroupShape(id));
     assertNodes(doc.roots, [before, grouped, after]);
     assertNodes(grouped.children, [target]);
     assert.equal(TreeOwnership.ownerOf(target), grouped);
@@ -69,7 +69,7 @@ test('cross-parent grouping uses document root and retains original empty contai
   const right = new GroupShape('right', [b]);
   const tail = new GroupShape('tail');
   for (const node of [left, right, tail]) doc.insert(node);
-  const group = doc.group('new', ['b', 'a']);
+  const group = doc.group('new', ['b', 'a'], id => new GroupShape(id));
   assertNodes(doc.roots, [group, left, right, tail]);
   assertNodes(group.children, [a, b]);
   assertNodes(left.children, []);
@@ -94,7 +94,7 @@ test('cross-depth grouping chooses the deepest shared container, not the documen
   const tail = new GroupShape('tail');
   doc.insert(parent);
   doc.insert(tail);
-  const group = doc.group('new', ['c', 'b']);
+  const group = doc.group('new', ['c', 'b'], id => new GroupShape(id));
   assertNodes(doc.roots, [parent, tail]);
   assertNodes(parent.children, [a, group, left, right]);
   assertNodes(group.children, [b, c]);
@@ -114,7 +114,7 @@ test('anchor inside an unselected branch precedes later selected direct children
   const b = new GroupShape('b');
   const tail = new GroupShape('tail');
   for (const node of [branch, b, tail]) doc.insert(node);
-  const group = doc.group('new', ['b', 'a']);
+  const group = doc.group('new', ['b', 'a'], id => new GroupShape(id));
   assertNodes(doc.roots, [group, branch, tail]);
   assertNodes(group.children, [a, b]);
   assertNodes(branch.children, [x]);
@@ -131,7 +131,7 @@ test('grouping whole subtrees preserves nested identities, geometry and explicit
   doc.insert(nested);
   doc.insert(text);
   const before = [leaf, nested, text].map(shape => shape.getAttributes());
-  const group = doc.group('new', ['text', 'nested']);
+  const group = doc.group('new', ['text', 'nested'], id => new GroupShape(id));
   assertNodes(group.children, [nested, text]);
   assertNodes(nested.children, [leaf]);
   assert.deepEqual([leaf, nested, text].map(shape => shape.getAttributes()), before);
@@ -148,7 +148,7 @@ test('new group ids are case-sensitive', () => {
   const doc = new SvgDocument();
   const a = new GroupShape('a');
   doc.insert(a);
-  const group = doc.group('A', ['a']);
+  const group = doc.group('A', ['a'], id => new GroupShape(id));
   assert.equal(doc.findById('a'), a);
   assert.equal(doc.findById('A'), group);
 });
@@ -177,8 +177,8 @@ for (const { name, newId, ids, message } of failures) {
     const nodes = TreeOwnership.nodes(outer).concat(other);
     const snapshots = nodes.map(shape => ({ shape, owner: TreeOwnership.ownerOf(shape),
       children: shape.children, attributes: shape.getAttributes() }));
-    assert.throws(() => doc.group(newId, ids), message);
-    assert.throws(() => TreeOwnership.group(doc, newId, ids), message);
+    assert.throws(() => doc.group(newId, ids, id => new GroupShape(id)), message);
+    assert.throws(() => TreeOwnership.group(doc, newId, ids, id => new GroupShape(id)), message);
     assert.equal(doc.roots, roots);
     assert.equal(doc.findById('new'), undefined);
     for (const before of snapshots) {
@@ -187,7 +187,7 @@ for (const { name, newId, ids, message } of failures) {
       assertNodes(before.shape.children, before.children);
       assert.deepEqual(before.shape.getAttributes(), before.attributes);
     }
-    const success = doc.group('new', ['leaf']);
+    const success = doc.group('new', ['leaf'], id => new GroupShape(id));
     assert.equal(success.children[0], leaf);
     assert.equal(doc.findById('new'), success);
   });
@@ -200,12 +200,12 @@ test('direct manager grouping cannot select foreign nodes and does not affect an
   const foreign = new GroupShape('foreign');
   a.insert(local);
   b.insert(foreign);
-  assert.throws(() => TreeOwnership.group(a, 'new', ['local', 'foreign']), /no such shape/);
+  assert.throws(() => TreeOwnership.group(a, 'new', ['local', 'foreign'], id => new GroupShape(id)), /no such shape/);
   assertNodes(a.roots, [local]);
   assertNodes(b.roots, [foreign]);
   assert.equal(TreeOwnership.ownerOf(local), a);
   assert.equal(TreeOwnership.ownerOf(foreign), b);
-  const group = TreeOwnership.group(a, 'new', ['local']);
+  const group = TreeOwnership.group(a, 'new', ['local'], id => new GroupShape(id));
   assertNodes(a.roots, [group]);
   assertNodes(group.children, [local]);
   assert.equal(b.findById('foreign'), foreign);
@@ -218,7 +218,7 @@ test('group combines with addTo/front/back without creating duplicate ownership'
   const c = new GroupShape('c');
   const target = new GroupShape('target', [c]);
   for (const node of [a, target, b]) doc.insert(node);
-  const group = doc.group('new', ['b', 'a']);
+  const group = doc.group('new', ['b', 'a'], id => new GroupShape(id));
   assertNodes(doc.roots, [group, target]);
   doc.addTo('target', 'new');
   doc.back('new');
@@ -233,7 +233,7 @@ test('group combines with addTo/front/back without creating duplicate ownership'
     assert.equal(doc.findById(node.id), node);
     assert.equal(TreeOwnership.ownerOf(node), group);
   }
-  const second = doc.group('second', ['c', 'b']);
+  const second = doc.group('second', ['c', 'b'], id => new GroupShape(id));
   assertNodes(group.children, [second, a]);
   assertNodes(second.children, [b, c]);
   assert.equal(TreeOwnership.ownerOf(second), group);

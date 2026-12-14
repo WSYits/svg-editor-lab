@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PassThrough, Writable } from 'node:stream';
@@ -15,7 +16,7 @@ function streams(tty = false) {
   return { input, output, error, result: () => ({ out, err }) };
 }
 test('pipe input queues an entire burst, handles CRLF and final line without newline, and emits no prompts', async () => {
-  const s = streams(); const service = new EditorService();
+  const s = streams(); const service = new EditorService(builtins);
   const terminal = new ConsoleTerminal(s.input, s.output, s.error);
   const running = new Repl(new CommandDispatcher(service), terminal).run();
   s.input.end('init 20 30\r\n\r\n#comment\r\nunknown\r\ncanvas');
@@ -28,11 +29,11 @@ test('pipe input queues an entire burst, handles CRLF and final line without new
 test('pre-ended input is EOF rather than an indefinitely pending iterator', async () => {
   const s = streams(); s.input.resume(); s.input.end(); await new Promise<void>(resolve => s.input.once('end', resolve));
   const terminal = new ConsoleTerminal(s.input, s.output, s.error);
-  assert.equal(await new Repl(new CommandDispatcher(new EditorService()), terminal).run(), 0);
+  assert.equal(await new Repl(new CommandDispatcher(new EditorService(builtins)), terminal).run(), 0);
   assert.equal(s.result().out.split('\n').length, 2); assert.equal(s.result().err, '');
 });
 test('TTY transport displays svg> with readline echo and closes on EOF', async () => {
-  const s = streams(true); const service = new EditorService(); const terminal = new ConsoleTerminal(s.input, s.output, s.error);
+  const s = streams(true); const service = new EditorService(builtins); const terminal = new ConsoleTerminal(s.input, s.output, s.error);
   const running = new Repl(new CommandDispatcher(service), terminal).run();
   await setImmediate(); s.input.write('init 20 30\r'); await setImmediate(); await setImmediate();
   s.input.write('canvas\r'); await setImmediate(); await setImmediate(); s.input.write('\x04');
@@ -41,18 +42,18 @@ test('TTY transport displays svg> with readline echo and closes on EOF', async (
 });
 test('input TTY alone with redirected stdout uses pipe mode without ANSI prompts', async () => {
   const s = streams(); s.input.isTTY = true; const terminal = new ConsoleTerminal(s.input, s.output, s.error);
-  const running = new Repl(new CommandDispatcher(new EditorService()), terminal).run(); s.input.end('init\ncanvas\n');
+  const running = new Repl(new CommandDispatcher(new EditorService(builtins)), terminal).run(); s.input.end('init\ncanvas\n');
   assert.equal(await running, 0); assert.equal(s.result().out.includes('svg>'), false); assert.equal(s.result().out.includes('\x1b'), false);
 });
 test('input stream error stops the session with one transport diagnostic', async () => {
-  const s = streams(); const service = new EditorService(); const terminal = new ConsoleTerminal(s.input, s.output, s.error);
+  const s = streams(); const service = new EditorService(builtins); const terminal = new ConsoleTerminal(s.input, s.output, s.error);
   const running = new Repl(new CommandDispatcher(service), terminal).run();
   await setImmediate(); s.input.emit('error', new Error('injected input failure'));
   assert.equal(await running, 1); assert.equal(service.hasDocument, false); assert.match(s.result().err, /^terminal failure:/);
 });
 test('asynchronous writable failure is handled without unhandled error or command execution', async () => {
   const s = streams(); const output = new Writable({ write(_chunk, _encoding, callback) { callback(new Error('injected EPIPE')); } });
-  const service = new EditorService(); const terminal = new ConsoleTerminal(s.input, output, s.error);
+  const service = new EditorService(builtins); const terminal = new ConsoleTerminal(s.input, output, s.error);
   assert.equal(await new Repl(new CommandDispatcher(service), terminal).run(), 1);
   assert.equal(service.hasDocument, false); assert.match(s.result().err, /^terminal failure:/); assert.equal(output.listenerCount('error'), 0);
 });
@@ -63,7 +64,7 @@ test('terminal input cannot be started twice or after close', async () => {
 });
 for (const stream of ['input', 'output'] as const) {
   test(`abrupt ${stream} close without an error event stops rather than hanging`, { timeout: 3000 }, async () => {
-    const s = streams(); const service = new EditorService(); const terminal = new ConsoleTerminal(s.input, s.output, s.error);
+    const s = streams(); const service = new EditorService(builtins); const terminal = new ConsoleTerminal(s.input, s.output, s.error);
     const running = new Repl(new CommandDispatcher(service), terminal).run();
     await setImmediate(); s[stream].destroy();
     assert.equal(await running, 1); assert.equal(service.hasDocument, false); assert.match(s.result().err, /^terminal failure:/);

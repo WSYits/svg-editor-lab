@@ -1,3 +1,4 @@
+import { EditRequests } from '../src/application/EditRequests.js';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -42,6 +43,8 @@ test('A/B use the same built ESM package, real manifest and options with fresh c
   const second = other.registry.get('commands', 'probe')!;
   assert.notEqual(first, second);
   const context = {
+  edits: new EditRequests(),
+  getTreeView: (): never => assert.fail(), getCanvasSize: (): never => assert.fail(),
     getDocument: (): never => assert.fail(), getShapeView: (): never => assert.fail(),
     getHelpSyntaxes: () => [], getCreationTypes: () => [], getCreationDescription: (): never => assert.fail(),
   };

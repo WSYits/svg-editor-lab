@@ -1,8 +1,16 @@
 import type { Shape, AttributeValue } from '../domain/Shape.js';
-import type { AttributeKind, CreationDescription, SvgShapeDescription as BaseDescription } from '../domain/ShapeFactory.js';
-
-export type { AttributeKind, CreationDescription };
-export interface SvgShapeDescription extends BaseDescription {
+export type AttributeKind = 'number' | 'string';
+export interface CreationParameter {
+  readonly name: string;
+  readonly kind: AttributeKind;
+  readonly optional: boolean;
+}
+export interface CreationDescription {
+  readonly parameters: readonly CreationParameter[];
+}
+export interface SvgShapeDescription {
+  readonly numericAttributes: readonly string[];
+  readonly content: 'container' | 'text' | 'empty';
   readonly tag: string;
   readonly priority: 'base' | 'extension';
 }
@@ -27,12 +35,14 @@ export interface SvgElementData {
   readonly text?: string;
 }
 export interface SvgElementView extends SvgElementData {
+  readonly preserved: Readonly<Record<string, string>>;
   readonly id: string;
 }
 
 export interface ShapeProvider {
   readonly type: string;
   readonly displayType: string;
+  readonly defaultGroup?: boolean;
   describeCreation(): CreationDescription;
   editableKind(attribute: string): AttributeKind | undefined;
   describeSvg(): SvgShapeDescription;

@@ -1,3 +1,5 @@
+import { ShapeFactory } from '../src/domain/ShapeFactory.js';
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorService } from '../src/application/EditorService.js';
@@ -14,12 +16,12 @@ import { BackCommand } from '../src/application/commands/BackCommand.js';
 import { MoveCommand } from '../src/application/commands/MoveCommand.js';
 import { SetAttributeCommand } from '../src/application/commands/SetAttributeCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { CircleShape } from '../src/domain/CircleShape.js';
-import { EllipseShape } from '../src/domain/EllipseShape.js';
-import { LineShape } from '../src/domain/LineShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { CircleShape } from '../plugins/builtin-shapes/CircleShape.js';
+import { EllipseShape } from '../plugins/builtin-shapes/EllipseShape.js';
+import { LineShape } from '../plugins/builtin-shapes/LineShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import type { Shape, AttributeValue } from '../src/domain/Shape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 
@@ -41,7 +43,7 @@ function fixture(): SvgDocument {
 }
 
 function service(doc = fixture()): EditorService {
-  return new EditorService(new EditorSession(doc, 'original.svg'));
+  return new EditorService(builtins, new EditorSession(doc, 'original.svg'));
 }
 
 function nodes(doc: SvgDocument): Shape[] { return doc.roots.flatMap(root => TreeOwnership.nodes(root)); }
@@ -148,13 +150,13 @@ test('CreateCommand copies attributes and creates fresh owned objects on every e
   const command = new CreateCommand('rect', 'created', attributes);
   attributes.x = 999; attributes.fill = 'external'; delete attributes.height;
   const first = new SvgDocument(); const second = new SvgDocument();
-  command.execute(first); command.execute(second);
+  command.execute(first, { shapes: new ShapeFactory(builtins.all('shapes')) }); command.execute(second, { shapes: new ShapeFactory(builtins.all('shapes')) });
   assert.equal(first.findById('created')!.getAttribute('x'), 1);
   assert.equal(second.findById('created')!.getAttribute('height'), 4);
   assert.equal(first.findById('created')!.getAttribute('fill'), undefined);
   assertRestored(second, first);
   const before = tree(first);
-  assert.throws(() => command.execute(first), /id already exists/);
+  assert.throws(() => command.execute(first, { shapes: new ShapeFactory(builtins.all('shapes')) }), /id already exists/);
   assert.deepEqual(tree(first), before);
   const editor = service(); editor.execute(command);
   const committed = snapshot(editor); const status = editor.getHistoryStatus();
@@ -168,10 +170,10 @@ test('CreateCommand copies attributes and creates fresh owned objects on every e
 test('CreateCommand can retry after failed parent insertion without reusing an already-owned shape', () => {
   const command = new CreateCommand('g', 'created', {}, 'parent');
   const doc = new SvgDocument();
-  assert.throws(() => command.execute(doc), /no such container/);
+  assert.throws(() => command.execute(doc, { shapes: new ShapeFactory(builtins.all('shapes')) }), /no such container/);
   assert.equal(doc.findById('created'), undefined);
   doc.insert(new GroupShape('parent'));
-  command.execute(doc);
+  command.execute(doc, { shapes: new ShapeFactory(builtins.all('shapes')) });
   assert.equal(doc.parentOf('created')!.id, 'parent');
   assertConsistent(doc);
 });
@@ -331,7 +333,7 @@ for (const { name, command, message } of failures) {
 }
 
 test('failed structure command preserves disabled history; successful creation alone re-enables it', () => {
-  const editor = new EditorService(new EditorSession(fixture(), 'original.svg'), new HistoryManager().resetBoundary());
+  const editor = new EditorService(builtins, new EditorSession(fixture(), 'original.svg'), new HistoryManager().resetBoundary());
   const before = snapshot(editor); const status = editor.getHistoryStatus();
   assert.throws(() => editor.execute(new GroupCommand('bad', ['P', 'a'])), /own descendant/);
   assertRestored(snapshot(editor), before); assert.deepEqual(editor.getHistoryStatus(), status);

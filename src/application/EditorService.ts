@@ -1,8 +1,12 @@
+import { Command } from './commands/Command.js';
 import type { Shape } from '../domain/Shape.js';
-import { ShapeFactory, type AttributeKind, type CreationDescription } from '../domain/ShapeFactory.js';
+import type { AttributeKind, CreationDescription } from '../domain/ShapeFactory.js';
 import type { ShapeView, TreeView } from './QueryView.js';
 import { SvgDocument } from '../domain/SvgDocument.js';
-import type { Command } from './commands/Command.js';
+import type { Registry } from '../extensions/Registry.js';
+import type { EditCommand } from '../extensions/Command.js';
+import type { CanvasView, ReadonlyShapeView } from '../extensions/TreeDecorator.js';
+import { ContainerShape } from '../domain/ContainerShape.js';
 import { CommandResult } from './CommandResult.js';
 import { EditorSession, type CanvasSize } from './EditorSession.js';
 import { HistoryManager } from './HistoryManager.js';
@@ -13,6 +17,7 @@ import { DocumentIoResult } from './DocumentIoResult.js';
 interface EditorState {
   readonly session: EditorSession;
   readonly history: HistoryManager;
+  readonly baseline: CanvasView | undefined;
 }
 
 export interface HistoryStatus {
@@ -29,13 +34,14 @@ export class EditorService {
   readonly #files: FileStore | undefined;
   readonly #codec: SvgCodec;
 
-  constructor(session = new EditorSession(), history = new HistoryManager(), fileStore?: FileStore, codec = new SvgCodec()) {
+  constructor(readonly registry: Registry, session = new EditorSession(), history = new HistoryManager(), fileStore?: FileStore, codec = new SvgCodec(registry.all('shapes'))) {
     this.#files = fileStore;
     this.#codec = codec;
     if (!session.hasDocument && (history.undoCount > 0 || history.redoCount > 0)) {
       throw new Error('nonempty history requires a document');
     }
-    this.#state = Object.freeze({ session, history });
+    const saved = session.defaultSavePath === undefined ? undefined : session.getDocumentSnapshot();
+    this.#state = Object.freeze({ session, history, baseline: saved && this.#canvas(saved) });
   }
 
   get hasDocument(): boolean { return this.#state.session.hasDocument; }
@@ -57,7 +63,7 @@ export class EditorService {
         throw new Error('init requires zero or two dimensions');
       }
       const document = width === undefined ? new SvgDocument() : new SvgDocument(width, height!);
-      return this.#boundary(document, undefined, `canvas ${document.width}x${document.height} created`);
+      return this.#boundary(document, undefined, undefined, `canvas ${document.width}x${document.height} created`);
     });
   }
 
@@ -65,7 +71,7 @@ export class EditorService {
     return this.#run(() => {
       const decoded = this.#fileStore().read(path);
       const { document, warnings } = this.#codec.decode(decoded);
-      const next = this.#prepareBoundary(document, path);
+      const next = this.#prepareBoundary(document, path, this.#canvas(document));
       const result = this.#ioResult(document, `read ${path}`, warnings);
       this.#publish(next);
       return result;
@@ -80,7 +86,7 @@ export class EditorService {
       if (target === undefined) throw new Error('no save path. provide a file path');
       const files = this.#fileStore();
       const source = this.#codec.encode(document);
-      const next = this.#prepareBoundary(document, target);
+      const next = this.#prepareBoundary(document, target, this.#canvas(document));
       const result = this.#ioResult(document, `saved to ${target}`);
       // Complete all allocations, cloning, history and result preparation first.
       // FileStore.write returns only after replacement, with no post-success work.
@@ -111,58 +117,85 @@ export class EditorService {
       const current = this.#state.session;
       const candidate = this.#snapshot(current);
       candidate.resize(width, height);
-      return this.#boundary(candidate, current.defaultSavePath, `canvas resized to ${candidate.width}x${candidate.height}`);
+      return this.#boundary(candidate, current.defaultSavePath, this.#state.baseline, `canvas resized to ${candidate.width}x${candidate.height}`);
     });
   }
 
-  getCreationTypes(): readonly string[] { return new ShapeFactory().getTypes(); }
+  getCreationTypes(): readonly string[] { return this.#codec.shapes.getTypes(); }
 
   getCreationDescription(type: string): CreationDescription {
-    return new ShapeFactory().describe(type);
+    return this.#codec.shapes.describe(type);
   }
 
   getAttributeKind(id: string, attribute: string): AttributeKind {
     const document = this.#snapshot(this.#state.session);
     const shape = document.findById(id);
     if (!shape) throw new Error(`no such shape: ${id}`);
-    return new ShapeFactory().attributeKind(shape.type, attribute);
+    return this.#codec.shapes.attributeKind(shape.type, attribute);
+  }
+
+  getDocument(): CanvasView {
+    return this.#canvas(this.#snapshot(this.#state.session));
+  }
+
+  #canvas(document: SvgDocument): CanvasView {
+    return Object.freeze({ width: document.width, height: document.height, preserved: document.getPreservedAttributes(),
+      children: Object.freeze(document.roots.map(node => this.#project(node))) });
   }
 
   getTreeView(id?: string): TreeView {
-    const document = this.#snapshot(this.#state.session);
-    const roots = id === undefined ? document.roots : [this.#requireShape(document, id)];
-    return Object.freeze({ width: document.width, height: document.height, subtree: id !== undefined,
-      roots: Object.freeze(roots.map(shape => this.#project(document, shape))) });
+    const { session, baseline } = this.#state;
+    const current = this.#canvas(this.#snapshot(session));
+    let roots = current.children;
+    if (id !== undefined) {
+      const find = (nodes: readonly ShapeView[]): ShapeView | undefined => {
+        for (const node of nodes) {
+          const result = node.id === id ? node : find(node.children);
+          if (result) return result;
+        }
+        return undefined;
+      };
+      const node = find(roots);
+      if (!node) throw new Error(`no such shape: ${id}`);
+      roots = Object.freeze([node]);
+    }
+    return Object.freeze({ width: current.width, height: current.height, subtree: id !== undefined,
+      roots, context: Object.freeze({ current, baseline }) });
   }
 
-  getShapeView(id: string): ShapeView {
+  getShapeView(id: string): ReadonlyShapeView {
     const document = this.#snapshot(this.#state.session);
-    return this.#project(document, this.#requireShape(document, id));
-  }
-
-  #requireShape(document: SvgDocument, id: string): Shape {
     const shape = document.findById(id);
     if (!shape) throw new Error(`no such shape: ${id}`);
-    return shape;
+    return this.#project(shape, document.parentOf(id));
   }
 
-  #project(document: SvgDocument, shape: Shape): ShapeView {
-    return Object.freeze({ id: shape.id, type: shape.type, parentId: document.parentOf(shape.id)?.id,
-      attributes: Object.freeze({ ...shape.getAttributes() }),
-      children: Object.freeze(shape.children.map(child => this.#project(document, child))) });
+  #project(shape: Shape, parent?: Shape): ReadonlyShapeView {
+    const display = (node: Shape) => this.#codec.shapes.provider(node.type).displayType;
+    return Object.freeze({ id: shape.id, type: shape.type, parentId: parent?.id,
+      ...(parent ? { parentDisplayType: display(parent) } : {}),
+      displayType: display(shape), isContainer: shape instanceof ContainerShape,
+      preserved: shape.getPreservedAttributes(), attributes: Object.freeze({ ...shape.getAttributes() }),
+      children: Object.freeze(shape.children.map(child => this.#project(child, shape))) });
   }
 
-  execute(command: Command): CommandResult {
+  execute(command: EditCommand): CommandResult {
     return this.#run(() => {
       const { session: current, history: previous } = this.#state;
       const candidate = this.#snapshot(current);
       // Copy the result value as well: a custom Command may retain its result.
-      const result = new CommandResult(command.execute(candidate).summary);
+      const output = command instanceof Command
+        ? command.execute(candidate, {
+          shapes: this.#codec.shapes, handlers: this.registry.all('attributes'),
+          view: shape => this.#project(shape, candidate.parentOf(shape.id)),
+        })
+        : command.execute(Object.freeze({ findById: (id: string) => candidate.findById(id) }));
+      const result = new CommandResult(output.summary);
       const history = previous.recordEdit(this.#snapshot(current));
       const session = new EditorSession(candidate, current.defaultSavePath);
       // All execution, cloning, result creation and history preparation succeeded.
       // Publishing one private reference performs no domain work or user callback.
-      this.#publish(Object.freeze({ session, history }));
+      this.#publish(Object.freeze({ session, history, baseline: this.#state.baseline }));
       return result;
     });
   }
@@ -180,19 +213,19 @@ export class EditorService {
       const transition = undo ? current.history.prepareUndo(snapshot) : current.history.prepareRedo(snapshot);
       const session = new EditorSession(transition.document, current.session.defaultSavePath);
       const result = new CommandResult(undo ? 'undo completed' : 'redo completed');
-      this.#publish(Object.freeze({ session, history: transition.history }));
+      this.#publish(Object.freeze({ session, history: transition.history, baseline: current.baseline }));
       return result;
     });
   }
 
-  #prepareBoundary(document: SvgDocument, defaultSavePath: string | undefined): EditorState {
+  #prepareBoundary(document: SvgDocument, defaultSavePath: string | undefined, baseline: CanvasView | undefined): EditorState {
     const session = new EditorSession(document, defaultSavePath);
     const history = this.#state.history.resetBoundary();
-    return Object.freeze({ session, history });
+    return Object.freeze({ session, history, baseline });
   }
 
-  #boundary(document: SvgDocument, defaultSavePath: string | undefined, summary: string): CommandResult {
-    const next = this.#prepareBoundary(document, defaultSavePath);
+  #boundary(document: SvgDocument, defaultSavePath: string | undefined, baseline: CanvasView | undefined, summary: string): CommandResult {
+    const next = this.#prepareBoundary(document, defaultSavePath, baseline);
     const result = new CommandResult(summary);
     this.#publish(next);
     return result;

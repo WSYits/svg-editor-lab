@@ -1,15 +1,20 @@
 import { Shape, type AttributeValue } from './Shape.js';
 import { TreeOwnership } from './TreeOwnership.js';
 
-export class GroupShape extends Shape {
-  constructor(id: string, children: readonly Shape[] = []) {
+export abstract class ContainerShape extends Shape {
+  readonly #constraint: (children: readonly Shape[]) => void;
+
+  constructor(id: string, children: readonly Shape[] = [], constraint: (children: readonly Shape[]) => void = () => {}) {
     super(id);
-    TreeOwnership.initializeGroup(this, children);
+    // Validate before claiming children, without virtual calls during construction.
+    this.#constraint = constraint;
+    const initial = Object.freeze([...children]);
+    constraint(initial);
+    TreeOwnership.initializeGroup(this, initial);
   }
 
-  get type(): string {
-    return 'g';
-  }
+  canUngroup(): boolean { return true; }
+  validateChildren(children: readonly Shape[]): void { this.#constraint(children); }
 
   override get children(): readonly Shape[] {
     return TreeOwnership.childrenOf(this);
@@ -26,11 +31,7 @@ export class GroupShape extends Shape {
     this.transform(child => child.scale(factor));
   }
 
-  clone(): GroupShape {
-    const copy = new GroupShape(this.id, this.children.map(child => child.clone()));
-    this.copyCommonStateTo(copy);
-    return copy;
-  }
+  abstract override clone(): ContainerShape;
 
   protected getOwnAttributes(): Readonly<Record<string, AttributeValue>> {
     return {};

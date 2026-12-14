@@ -1,13 +1,16 @@
 import type { Token } from '../cli/Tokenizer.js';
-import type { CommandOutput as BaseOutput } from '../cli/CommandOutput.js';
+import type { CommandOutput } from '../cli/CommandOutput.js';
 import type { CanvasView, ReadonlyShapeView } from './TreeDecorator.js';
 import type { CreationDescription } from './ShapeProvider.js';
 import type { Shape } from '../domain/Shape.js';
 
-export type { Token };
-export type CommandOutput = BaseOutput | { readonly kind: 'lines'; readonly value: readonly string[] };
+export type { Token, CommandOutput };
+
 
 export interface CommandContext {
+  readonly edits: import('../application/EditRequests.js').EditRequests;
+  getTreeView(id?: string): import('../application/QueryView.js').TreeView;
+  getCanvasSize(): { readonly width: number; readonly height: number };
   getDocument(): CanvasView;
   getShapeView(id: string): ReadonlyShapeView;
   getHelpSyntaxes(): readonly string[];
@@ -20,11 +23,11 @@ export interface EditCommand {
   execute(candidate: { findById(id: string): Shape | undefined }): { readonly summary: string };
 }
 export type DocumentRequest =
-  | { readonly operation: 'init'; readonly size?: readonly [number, number] }
+  | { readonly operation: 'newDocument'; readonly size?: readonly [number, number] }
   | { readonly operation: 'resize'; readonly size: readonly [number, number] }
-  | { readonly operation: 'read'; readonly path: string }
-  | { readonly operation: 'save'; readonly path?: string }
-  | { readonly operation: 'undo' | 'redo' };
+  | { readonly operation: 'loadFile'; readonly path: string }
+  | { readonly operation: 'writeFile'; readonly path?: string }
+  | { readonly operation: 'restorePrevious' | 'restoreNext' };
 
 export interface Command {
   readonly name: string;

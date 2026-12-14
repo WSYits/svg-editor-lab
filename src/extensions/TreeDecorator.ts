@@ -1,6 +1,9 @@
-import type { ShapeView } from '../application/QueryView.js';
-
-export interface ReadonlyShapeView extends ShapeView {
+export interface ReadonlyShapeView {
+  readonly id: string;
+  readonly type: string;
+  readonly parentId: string | undefined;
+  readonly parentDisplayType?: string;
+  readonly attributes: Readonly<Record<string, string | number>>;
   readonly displayType: string;
   readonly isContainer: boolean;
   readonly preserved: Readonly<Record<string, string>>;

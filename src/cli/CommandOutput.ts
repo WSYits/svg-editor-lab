@@ -5,6 +5,7 @@ import type { ShapeView, TreeView } from '../application/QueryView.js';
 /** Display values only. Kinds select formatting, never command/domain behavior. */
 export type CommandOutput =
   | { readonly kind: 'empty' }
+  | { readonly kind: 'lines'; readonly value: readonly string[] }
   | { readonly kind: 'summary'; readonly value: { readonly summary: string } }
   | { readonly kind: 'io'; readonly value: DocumentIoResult }
   | { readonly kind: 'canvas'; readonly value: CanvasSize }
