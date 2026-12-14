@@ -20,6 +20,7 @@ export async function assemble(args: readonly string[]): Promise<PluginHost> {
   if (args.length === 0) {
     await new PluginLoader(host, config).loadCode([
       { module: './plugins/command-stats', load: () => import('../../plugins/command-stats/index.js') },
+      { module: './plugins/command-dir', load: () => import('../../plugins/command-dir/index.js') },
     ]);
   } else if (args.length !== 2 || args[0] !== '--config' || !args[1]?.trim()) {
     host.report('invalid plugin config');
