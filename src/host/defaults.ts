@@ -23,6 +23,7 @@ export async function assemble(args: readonly string[]): Promise<PluginHost> {
       { module: './plugins/command-dir', load: () => import('../../plugins/command-dir/index.js') },
       { module: './plugins/shape-box', load: () => import('../../plugins/shape-box/index.js') },
       { module: './plugins/tree-box-label', load: () => import('../../plugins/tree-box-label/index.js') },
+      { module: './plugins/tree-star', load: () => import('../../plugins/tree-star/index.js') },
     ]);
   } else if (args.length !== 2 || args[0] !== '--config' || !args[1]?.trim()) {
     host.report('invalid plugin config');
