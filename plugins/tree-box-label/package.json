@@ -1,0 +1,7 @@
+{
+  "name": "@svgframe/plugin-tree-box-label",
+  "private": true,
+  "type": "module",
+  "main": "../../dist/plugins/tree-box-label/index.js",
+  "contributes": { "decorators": ["box-type-label"] }
+}
