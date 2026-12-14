@@ -1,0 +1,7 @@
+{
+  "name": "test-probe",
+  "private": true,
+  "type": "module",
+  "main": "../../dist/plugins/test-probe/index.js",
+  "contributes": { "commands": ["probe"] }
+}
