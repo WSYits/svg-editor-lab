@@ -1,4 +1,4 @@
-import { Shape, type AttributeValue } from './Shape.js';
+import { Shape, type AttributeValue } from '../../src/extensions/index.js';
 
 export class TextShape extends Shape {
   #geometry: { x: number; y: number; text: string };

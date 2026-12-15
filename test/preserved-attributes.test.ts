@@ -1,11 +1,12 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { SvgCodec } from '../src/svg/SvgCodec.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
 import { ShapeFactory } from '../src/domain/ShapeFactory.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 import { EditorService } from '../src/application/EditorService.js';
 import { EditorSession } from '../src/application/EditorSession.js';
@@ -20,9 +21,9 @@ const attributes = { 'font-size': '12px', 'font-family': 'Noto Sans, serif', 'fo
   'text-anchor': 'end', opacity: '.5', 'fill-opacity': '0', 'stroke-opacity': '1', 'data-note': 'a & "b"\t\n\r', 'xml:space': 'preserve' };
 const source = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" fill="red" opacity=".8"><g id="outer" font-family="serif"><g id="left"><rect id="a" x="1" y="2" width="3" height="4" opacity=".4"/></g><g id="right"><text id="b" x="5" y="6" font-size="12">hello</text></g></g></svg>';
 
-for (const type of new ShapeFactory().getTypes()) {
+for (const type of new ShapeFactory(builtins.all('shapes')).getTypes()) {
   test(`${type}: safe properties are isolated, non-editable and cloned outside rollback attributes`, () => {
-    const factory = new ShapeFactory(); const fields = Object.fromEntries(factory.describe(type).parameters
+    const factory = new ShapeFactory(builtins.all('shapes')); const fields = Object.fromEntries(factory.describe(type).parameters
       .filter(p => !p.optional).map(p => [p.name, p.kind === 'number' ? 1 : 'text']));
     const shape = factory.create(type, 'shape', fields); const input = { ...attributes };
     shape.setPreservedAttributes(input); const before = shape.getAttributes();
@@ -84,9 +85,9 @@ for (const operation of ['move', 'scale'] as const) {
   });
 }
 test('preserved properties follow actual nodes through group, ungroup, reparent, reorder, removal and reinsertion', () => {
-  const codec = new SvgCodec(); const doc = codec.decode(source).document;
+  const codec = new SvgCodec(builtins.all('shapes')); const doc = codec.decode(source).document;
   const a = doc.findById('a')!; const b = doc.findById('b')!;
-  doc.group('new', ['b', 'a']); assert.equal(doc.findById('a'), a); assert.equal(a.getPreservedAttributes().opacity, '.4');
+  doc.group('new', ['b', 'a'], id => new GroupShape(id)); assert.equal(doc.findById('a'), a); assert.equal(a.getPreservedAttributes().opacity, '.4');
   doc.ungroup('new'); assert.equal(doc.parentOf('a')!.id, 'outer'); assert.equal(doc.parentOf('b')!.id, 'outer');
   doc.addTo('right', 'a'); doc.front('a'); doc.back('a');
   const detached = doc.remove('right'); assert.equal(doc.findById('a'), undefined);
@@ -96,8 +97,8 @@ test('preserved properties follow actual nodes through group, ungroup, reparent,
   assert.equal(codec.decode(codec.encode(doc)).document.findById('a')!.getPreservedAttributes().opacity, '.4');
 });
 test('Service Undo/Redo restores root/node metadata, complete subtrees and original parents independently', () => {
-  const codec = new SvgCodec(); const input = codec.decode(source).document;
-  const service = new EditorService(new EditorSession(input, 'kept.svg'));
+  const codec = new SvgCodec(builtins.all('shapes')); const input = codec.decode(source).document;
+  const service = new EditorService(builtins, new EditorSession(input, 'kept.svg'));
   const snapshot = (): string => codec.encode(service.getDocumentSnapshot()!);
   const states = [snapshot()];
   for (const command of [new GroupCommand('combined', ['a', 'b']), new MoveCommand('combined', 1, 2),
@@ -113,7 +114,7 @@ test('Service Undo/Redo restores root/node metadata, complete subtrees and origi
   assert.equal(service.defaultSavePath, 'kept.svg'); service.redo(); assert.equal(snapshot(), states.at(-1));
 });
 test('HistoryManager versions with identical ids do not cross-pollute metadata snapshots or returned documents', () => {
-  const codec = new SvgCodec(); const before = codec.decode(source).document; const after = before.clone();
+  const codec = new SvgCodec(builtins.all('shapes')); const before = codec.decode(source).document; const after = before.clone();
   after.findById('a')!.setPreservedAttributes({ opacity: '.9' }); after.setPreservedAttributes({ fill: 'blue' });
   const h1 = new HistoryManager().recordEdit(before); const h2 = h1.recordEdit(after);
   before.findById('a')!.setPreservedAttributes({ opacity: '0' });
@@ -124,7 +125,7 @@ test('HistoryManager versions with identical ids do not cross-pollute metadata s
   assert.equal(second.history.prepareUndo(second.document).document.findById('a')!.getPreservedAttributes().opacity, '.4');
 });
 test('metadata XML escaping preserves whitespace and punctuation without sharing caller state', () => {
-  const codec = new SvgCodec(); const doc = new SvgDocument(); const text = new TextShape('t', 0, 0, '  A  B  ');
+  const codec = new SvgCodec(builtins.all('shapes')); const doc = new SvgDocument(); const text = new TextShape('t', 0, 0, '  A  B  ');
   text.setPreservedAttributes(attributes); doc.insert(text); doc.setPreservedAttributes({ 'xml:space': 'default', 'data-root': 'x\r\ny' });
   const encoded = codec.encode(doc); assert.match(encoded, /&amp;/); assert.match(encoded, /&quot;/); assert.match(encoded, /&#13;/);
   const restored = codec.decode(encoded).document;

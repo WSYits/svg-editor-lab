@@ -1,4 +1,4 @@
-import { Shape, type AttributeValue } from './Shape.js';
+import { Shape, type AttributeValue } from '../../src/extensions/index.js';
 
 export class LineShape extends Shape {
   #geometry: { x1: number; y1: number; x2: number; y2: number };

@@ -1,6 +1,6 @@
 import type { SvgDocument } from '../../domain/SvgDocument.js';
 import { CommandResult } from '../CommandResult.js';
-import { Command } from './Command.js';
+import { Command, type EditContext } from './Command.js';
 
 export class GroupCommand extends Command {
   readonly #id: string;
@@ -12,8 +12,9 @@ export class GroupCommand extends Command {
     this.#ids = Object.freeze([...ids]);
   }
 
-  execute(candidate: SvgDocument): CommandResult {
-    const group = candidate.group(this.#id, this.#ids);
-    return new CommandResult(`g#${group.id} created with ${group.children.length} children`);
+  execute(candidate: SvgDocument, context?: EditContext): CommandResult {
+    if (!context) throw new Error('missing group creation context');
+    const group = candidate.group(this.#id, this.#ids, id => context.shapes.group(id));
+    return new CommandResult(`${group.type}#${group.id} created with ${group.children.length} children`);
   }
 }

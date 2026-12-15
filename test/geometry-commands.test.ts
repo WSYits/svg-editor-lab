@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorService } from '../src/application/EditorService.js';
@@ -7,10 +8,10 @@ import { MoveCommand } from '../src/application/commands/MoveCommand.js';
 import { ScaleCommand } from '../src/application/commands/ScaleCommand.js';
 import { SetAttributeCommand } from '../src/application/commands/SetAttributeCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { CircleShape } from '../src/domain/CircleShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { CircleShape } from '../plugins/builtin-shapes/CircleShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import type { Shape } from '../src/domain/Shape.js';
 
 function fixture(): SvgDocument {
@@ -31,7 +32,7 @@ for (const target of ['r', 'g']) {
     test(`${operation} ${target === 'r' ? 'leaf' : 'nested group'} uses one command/history execution path`, () => {
       const input = fixture();
       const original = tree(input);
-      const service = new EditorService(new EditorSession(input, 'drawing.svg'));
+      const service = new EditorService(builtins, new EditorSession(input, 'drawing.svg'));
       const command: Command = operation === 'move' ? new MoveCommand(target, 10, -5)
         : operation === 'scale' ? new ScaleCommand(target, 2) : new SetAttributeCommand(target, 'fill', 'red');
       const result = service.execute(command);
@@ -84,7 +85,7 @@ test('ScaleCommand retains its primitive factor and applies again when reused', 
   const parameters = { factor: 2 };
   const command = new ScaleCommand('r', parameters.factor);
   parameters.factor = 100;
-  const service = new EditorService(new EditorSession(fixture()));
+  const service = new EditorService(builtins, new EditorSession(fixture()));
   service.execute(command); service.execute(command);
   assert.deepEqual(service.getDocumentSnapshot()!.findById('r')!.getAttributes(), { id: 'r', x: 4, y: 8, width: 12, height: 16 });
   assert.equal(service.getHistoryStatus().undoCount, 2);
@@ -94,7 +95,7 @@ test('SetAttributeCommand retains primitive values, supports edited text and reu
   const parameters = { id: 't', attribute: 'text', value: 'new text' };
   const command = new SetAttributeCommand(parameters.id, parameters.attribute, parameters.value);
   parameters.id = 'missing'; parameters.attribute = 'id'; parameters.value = 'external';
-  const service = new EditorService(new EditorSession(fixture()));
+  const service = new EditorService(builtins, new EditorSession(fixture()));
   service.execute(command); service.execute(command);
   assert.equal(service.getDocumentSnapshot()!.findById('t')!.getAttribute('text'), 'new text');
   assert.equal(service.getHistoryStatus().undoCount, 2);

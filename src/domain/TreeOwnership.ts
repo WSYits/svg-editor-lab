@@ -1,17 +1,17 @@
 import type { Shape } from './Shape.js';
-import { GroupShape } from './GroupShape.js';
+import type { ContainerShape } from './ContainerShape.js';
 import type { SvgDocument } from './SvgDocument.js';
 
 /** Owns topology and ownership together; every exported write is a complete operation. */
 export class TreeOwnership {
-  static readonly #owners = new WeakMap<Shape, GroupShape | SvgDocument>();
+  static readonly #owners = new WeakMap<Shape, ContainerShape | SvgDocument>();
   static readonly #members = new WeakMap<object, readonly Shape[]>();
   static readonly #groups = new WeakSet<object>();
   static readonly #documents = new WeakSet<SvgDocument>();
 
   private constructor() {}
 
-  static initializeGroup(group: GroupShape, children: readonly Shape[]): void {
+  static initializeGroup(group: ContainerShape, children: readonly Shape[]): void {
     this.#assertUninitialized(group);
     const next = Object.freeze([...children]);
     this.#validateIncoming(next, new Set([group.id]), group);
@@ -27,13 +27,13 @@ export class TreeOwnership {
     this.#documents.add(document);
   }
 
-  static childrenOf(container: GroupShape | SvgDocument): readonly Shape[] {
+  static childrenOf(container: ContainerShape | SvgDocument): readonly Shape[] {
     const children = this.#members.get(container);
     if (!children) throw new Error('uninitialized tree container');
     return children;
   }
 
-  static ownerOf(shape: Shape): GroupShape | SvgDocument | undefined {
+  static ownerOf(shape: Shape): ContainerShape | SvgDocument | undefined {
     return this.#owners.get(shape);
   }
 
@@ -46,14 +46,14 @@ export class TreeOwnership {
     return this.childrenOf(document).flatMap(root => this.nodes(root)).find(shape => shape.id === id);
   }
 
-  static parentOf(document: SvgDocument, id: string): GroupShape | undefined {
+  static parentOf(document: SvgDocument, id: string): ContainerShape | undefined {
     const owner = this.#owners.get(this.#requireShape(document, id));
     return owner !== undefined && this.#isGroup(owner) ? owner : undefined;
   }
 
   static insert(document: SvgDocument, shape: Shape, parentId?: string): void {
     this.#assertDocument(document);
-    let parent: GroupShape | undefined;
+    let parent: ContainerShape | undefined;
     if (parentId !== undefined) {
       const target = this.findById(document, parentId);
       if (!target) throw new Error(`no such container: ${parentId}`);
@@ -64,6 +64,7 @@ export class TreeOwnership {
     this.#validateIncoming([shape], existingIds, parent);
     const container = parent ?? document;
     const next = Object.freeze([...this.childrenOf(container), shape]);
+    this.#validateChildren(container, next);
     this.#members.set(container, next);
     this.#owners.set(shape, container);
   }
@@ -76,6 +77,7 @@ export class TreeOwnership {
     const index = children.indexOf(shape);
     if (index < 0) throw new Error(`invalid owner: ${id}`);
     const next = Object.freeze(children.filter((_, position) => position !== index));
+    this.#validateChildren(owner, next);
     this.#members.set(owner, next);
     this.#owners.delete(shape);
     return shape;
@@ -92,6 +94,7 @@ export class TreeOwnership {
     if (owner === target) {
       if (siblings.at(-1) === shape) return;
       const next = Object.freeze([...siblings.filter(child => child !== shape), shape]);
+      this.#validateChildren(owner, next);
       this.#members.set(owner, next);
       return;
     }
@@ -99,6 +102,8 @@ export class TreeOwnership {
     if (targetChildren.includes(shape)) throw new Error(`invalid owner: ${id}`);
     const oldNext = Object.freeze(siblings.filter(child => child !== shape));
     const newNext = Object.freeze([...targetChildren, shape]);
+    this.#validateChildren(owner, oldNext);
+    this.#validateChildren(target, newNext);
     // All allocations and domain checks precede this commit. These are native
     // WeakMap updates on genuine private maps, with validated object keys already
     // present in each map: no invalid-key/receiver errors, coercion or user code.
@@ -117,7 +122,8 @@ export class TreeOwnership {
     this.#reorder(document, id, false);
   }
 
-  static group(document: SvgDocument, newId: string, ids: readonly string[]): GroupShape {
+  static group(document: SvgDocument, newId: string, ids: readonly string[],
+    createGroup: (id: string) => ContainerShape): ContainerShape {
     this.#assertDocument(document);
     const requested = [...ids];
     if (requested.length === 0) throw new Error('group requires at least one shape');
@@ -145,7 +151,7 @@ export class TreeOwnership {
     const commonChildren = this.childrenOf(common);
     const anchor = commonChildren.find(branch => this.nodes(branch).some(node => selected.has(node)));
     if (!anchor) throw new Error('no grouping insertion anchor');
-    const replacements = new Map<GroupShape | SvgDocument, readonly Shape[]>();
+    const replacements = new Map<ContainerShape | SvgDocument, readonly Shape[]>();
     for (const path of paths) {
       const owner = path[0]!;
       if (!replacements.has(owner)) {
@@ -155,7 +161,10 @@ export class TreeOwnership {
 
     // Construct only an empty, unexposed group: attached originals must not be
     // passed to the detached-subtree constructor. No live tree has changed yet.
-    const group = new GroupShape(newId);
+    const group = createGroup(newId);
+    if (!this.#isGroup(group) || group.id !== newId || this.#owners.has(group) || this.childrenOf(group).length) {
+      throw new Error('invalid group factory result');
+    }
     const target: Shape[] = [];
     for (const child of commonChildren) {
       if (child === anchor) target.push(group);
@@ -163,6 +172,8 @@ export class TreeOwnership {
     }
     replacements.set(common, Object.freeze(target));
     const members = Object.freeze(ordered);
+    this.#validateChildren(group, members);
+    for (const [container, children] of replacements) this.#validateChildren(container, children);
 
     // All validation, traversal, construction and candidate allocation is done.
     // Native writes to genuine private WeakMaps use validated object keys. The
@@ -175,9 +186,10 @@ export class TreeOwnership {
     return group;
   }
 
-  static ungroup(document: SvgDocument, id: string): GroupShape {
+  static ungroup(document: SvgDocument, id: string): ContainerShape {
     const group = this.#requireShape(document, id);
     if (!this.#isGroup(group)) throw new Error(`not a container: ${id}`);
+    if (!group.canUngroup()) throw new Error(`cannot ungroup composite shape: ${id}`);
     const owner = this.#requireOwner(document, group);
     if (owner === document) throw new Error(`cannot ungroup top-level container: ${id}`);
     const children = this.childrenOf(group);
@@ -186,12 +198,14 @@ export class TreeOwnership {
     }
     const next = Object.freeze(this.childrenOf(owner).flatMap(child => child === group ? children : [child]));
     const empty: readonly Shape[] = Object.freeze([]);
+    this.#validateChildren(group, empty);
 
     // All checks, traversal and candidate allocation precede this commit.
     // Native private WeakMaps use existing valid object keys; set/delete do not
     // coerce keys or invoke domain behavior. Frozen arrays are replaced, not
     // mutated. No recoverable domain errors remain between these writes;
     // runtime resource exhaustion/termination or modified built-ins are excluded.
+    this.#validateChildren(owner, next);
     this.#members.set(owner, next);
     this.#members.set(group, empty);
     for (const child of children) this.#owners.set(child, owner);
@@ -199,8 +213,8 @@ export class TreeOwnership {
     return group;
   }
 
-  static #containerPath(document: SvgDocument, shape: Shape): (GroupShape | SvgDocument)[] {
-    const path: (GroupShape | SvgDocument)[] = [];
+  static #containerPath(document: SvgDocument, shape: Shape): (ContainerShape | SvgDocument)[] {
+    const path: (ContainerShape | SvgDocument)[] = [];
     let owner = this.#requireOwner(document, shape);
     path.push(owner);
     while (owner !== document) {
@@ -218,10 +232,11 @@ export class TreeOwnership {
     if ((front ? siblings.at(-1) : siblings[0]) === shape) return;
     const remaining = siblings.filter(child => child !== shape);
     const next = Object.freeze(front ? [...remaining, shape] : [shape, ...remaining]);
+    this.#validateChildren(owner, next);
     this.#members.set(owner, next);
   }
 
-  static #requireOwner(document: SvgDocument, shape: Shape): GroupShape | SvgDocument {
+  static #requireOwner(document: SvgDocument, shape: Shape): ContainerShape | SvgDocument {
     const owner = this.#owners.get(shape);
     if (owner === undefined ||
         (owner !== document && (!this.#isGroup(owner) || this.findById(document, owner.id) !== owner)) ||
@@ -229,6 +244,10 @@ export class TreeOwnership {
       throw new Error(`invalid owner: ${shape.id}`);
     }
     return owner;
+  }
+
+  static #validateChildren(container: ContainerShape | SvgDocument, children: readonly Shape[]): void {
+    if (this.#isGroup(container)) container.validateChildren(children);
   }
 
   static #validateIncoming(roots: readonly Shape[], ids: Set<string>, forbidden?: Shape): void {
@@ -240,13 +259,19 @@ export class TreeOwnership {
       for (const node of nodes) {
         if (objects.has(node)) throw new Error(`duplicate shape object: ${node.id}`);
         if (ids.has(node.id)) throw new Error(`id already exists: ${node.id}`);
+        const members = this.#members.get(node) ?? [];
+        const exposed = node.children;
+        if (members.length !== exposed.length || members.some((child, i) => child !== exposed[i])) {
+          throw new Error('inconsistent container membership');
+        }
+        if (this.#isGroup(node)) this.#validateChildren(node, members);
         objects.add(node);
         ids.add(node.id);
       }
     }
   }
 
-  static #isGroup(container: object): container is GroupShape {
+  static #isGroup(container: object): container is ContainerShape {
     return this.#groups.has(container);
   }
 

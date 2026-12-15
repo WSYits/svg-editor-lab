@@ -1,13 +1,19 @@
+import { synchronous } from '../extensions/synchronous.js';
+import type { TreeDecorator, TreeNodeView, TreeDecorationContext } from '../extensions/TreeDecorator.js';
 import type { DocumentIoResult } from '../application/DocumentIoResult.js';
 import type { CommandOutput } from './CommandOutput.js';
 import type { ShapeView, TreeView } from '../application/QueryView.js';
 
 export class Presenter {
+  constructor(private readonly decorators: readonly TreeDecorator[] = [],
+    private readonly diagnose: (message: string) => void = console.error) {}
+
   summary(result: { readonly summary: string }): string { return this.#singleLine(result.summary); }
 
   output(output: CommandOutput): string {
     // These are presentation shapes, not command names or graphic types.
     switch (output.kind) {
+      case 'lines': return output.value.map(line => this.#singleLine(line)).join('\n');
       case 'empty': return '';
       case 'summary': return this.summary(output.value);
       case 'io': return this.documentIo(output.value);
@@ -33,11 +39,26 @@ export class Presenter {
     return `canvas ${size.width}x${size.height}`;
   }
 
+  #tags(node: TreeNodeView, context: TreeDecorationContext): string {
+    let suffix = '';
+    for (const decorator of this.decorators) {
+      try {
+        const label = synchronous(decorator.decorate(node, context));
+        if (label === undefined || label === '') continue;
+        if (typeof label !== 'string' || this.#singleLine(label) !== label) throw new Error('invalid tree label');
+        suffix += ' ' + label;
+      } catch {
+        this.diagnose(`error: tree decorator failed: ${this.#singleLine(decorator.name)}`);
+      }
+    }
+    return suffix;
+  }
+
   tree(view: TreeView): string {
     const lines: string[] = [];
-    if (!view.subtree) lines.push(`svg (${view.width}x${view.height})`);
+    if (!view.subtree) lines.push(`svg (${view.width}x${view.height})${this.#tags(view.context.current, view.context)}`);
     const visit = (node: ShapeView, prefix: string, last: boolean, root: boolean): void => {
-      lines.push(`${prefix}${root ? '' : last ? '└── ' : '├── '}${this.#label(node)}${this.#attributes(node)}`);
+      lines.push(`${prefix}${root ? '' : last ? '└── ' : '├── '}${this.#label(node)}${this.#attributes(node)}${this.#tags(node, view.context)}`);
       const next = prefix + (root ? '' : last ? '    ' : '│   ');
       node.children.forEach((child, index) => visit(child, next, index === node.children.length - 1, false));
     };
@@ -46,13 +67,13 @@ export class Presenter {
   }
 
   show(view: ShapeView): string {
-    const parent = view.parentId === undefined ? 'svg' : `g#${this.#singleLine(view.parentId)}`;
+    const parent = view.parentId === undefined ? 'svg' : `${this.#singleLine(view.parentDisplayType!)}#${this.#singleLine(view.parentId)}`;
     const geometry = this.#attributes(view, false).trim();
     const styles = this.#attributes(view, true).trim();
     return [`${this.#label(view)}  parent=${parent}`, ...[geometry, styles].filter(Boolean).map(line => `  ${line}`)].join('\n');
   }
 
-  #label(view: ShapeView): string { return `${this.#singleLine(view.type)}#${this.#singleLine(view.id)}`; }
+  #label(view: ShapeView): string { return `${this.#singleLine(view.displayType)}#${this.#singleLine(view.id)}`; }
 
   #attributes(view: ShapeView, stylesOnly?: boolean): string {
     return Object.entries(view.attributes).filter(([name]) => name !== 'id')

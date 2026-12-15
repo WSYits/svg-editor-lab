@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Shape, type AttributeValue } from '../src/domain/Shape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { CircleShape } from '../src/domain/CircleShape.js';
-import { EllipseShape } from '../src/domain/EllipseShape.js';
-import { LineShape } from '../src/domain/LineShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { CircleShape } from '../plugins/builtin-shapes/CircleShape.js';
+import { EllipseShape } from '../plugins/builtin-shapes/EllipseShape.js';
+import { LineShape } from '../plugins/builtin-shapes/LineShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 
 const max = Number.MAX_VALUE;
 const cases: {

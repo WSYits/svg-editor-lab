@@ -1,6 +1,6 @@
 import { PreservedAttributes } from './PreservedAttributes.js';
 import { Shape } from './Shape.js';
-import type { GroupShape } from './GroupShape.js';
+import type { ContainerShape } from './ContainerShape.js';
 import { TreeOwnership } from './TreeOwnership.js';
 
 export class SvgDocument {
@@ -36,7 +36,7 @@ export class SvgDocument {
     return TreeOwnership.findById(this, id);
   }
 
-  parentOf(id: string): GroupShape | undefined {
+  parentOf(id: string): ContainerShape | undefined {
     return TreeOwnership.parentOf(this, id);
   }
 
@@ -60,18 +60,32 @@ export class SvgDocument {
     TreeOwnership.back(this, id);
   }
 
-  group(newId: string, ids: readonly string[]): GroupShape {
-    return TreeOwnership.group(this, newId, ids);
+  group(newId: string, ids: readonly string[], createGroup: (id: string) => ContainerShape): ContainerShape {
+    return TreeOwnership.group(this, newId, ids, createGroup);
   }
 
-  ungroup(id: string): GroupShape {
+  ungroup(id: string): ContainerShape {
     return TreeOwnership.ungroup(this, id);
   }
 
   clone(): SvgDocument {
     const copy = new SvgDocument(this.#width, this.#height);
     copy.setPreservedAttributes(this.#preserved.values);
-    for (const root of this.roots) copy.insert(root.clone());
+    const same = (a: Readonly<Record<string, string | number>>, b: Readonly<Record<string, string | number>>) =>
+      Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(key => Object.hasOwn(b, key) && a[key] === b[key]);
+    const verify = (source: Shape, cloned: Shape): void => {
+      if (!(cloned instanceof Shape) || cloned === source || cloned.id !== source.id || cloned.type !== source.type ||
+        cloned.children.length !== source.children.length || !same(source.getAttributes(), cloned.getAttributes()) ||
+        !same(source.getPreservedAttributes(), cloned.getPreservedAttributes())) {
+        throw new Error(`invalid shape clone: ${source.id}`);
+      }
+      source.children.forEach((child, index) => verify(child, cloned.children[index]!));
+    };
+    for (const root of this.roots) {
+      const cloned = root.clone();
+      verify(root, cloned);
+      copy.insert(cloned);
+    }
     return copy;
   }
 

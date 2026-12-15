@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Shape } from '../src/domain/Shape.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
-import { LineShape } from '../src/domain/LineShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
+import { LineShape } from '../plugins/builtin-shapes/LineShape.js';
 
 test('nested groups move and scale polymorphically, preserving child identities and order', () => {
   const rect = new RectShape('r', 1, 2, 3, 4);

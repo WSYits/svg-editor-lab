@@ -15,6 +15,6 @@ export class AddToCommand extends Command {
   execute(candidate: SvgDocument): CommandResult {
     candidate.addTo(this.#groupId, this.#id);
     const shape = candidate.findById(this.#id)!;
-    return new CommandResult(`${shape.type}#${shape.id} moved into g#${this.#groupId}`);
+    return new CommandResult(`${shape.type}#${shape.id} moved into ${candidate.findById(this.#groupId)!.type}#${this.#groupId}`);
   }
 }

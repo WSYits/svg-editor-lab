@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as fs from 'node:fs';
@@ -9,7 +10,7 @@ import { HistoryManager } from '../src/application/HistoryManager.js';
 import { MoveCommand } from '../src/application/commands/MoveCommand.js';
 import { SetAttributeCommand } from '../src/application/commands/SetAttributeCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { RectShape } from '../src/domain/RectShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
 import { SvgCodec } from '../src/svg/SvgCodec.js';
 import type { FileStore } from '../src/io/FileStore.js';
 import { LocalFileStore, type FileOperations } from '../src/io/LocalFileStore.js';
@@ -19,15 +20,15 @@ function fixture(t: { after(fn: () => void): void }): { directory: string; path:
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   return { directory, path: join(directory, 'file.svg') };
 }
-function seeded(files: FileStore, disabled = false, codec = new SvgCodec()): EditorService {
+function seeded(files: FileStore, disabled = false, codec = new SvgCodec(builtins.all('shapes'))): EditorService {
   const doc = new SvgDocument(300, 200); doc.insert(new RectShape('r', 1, 2, 3, 4));
-  const service = new EditorService(new EditorSession(doc, 'original.svg'), new HistoryManager(), files, codec);
+  const service = new EditorService(builtins, new EditorSession(doc, 'original.svg'), new HistoryManager(), files, codec);
   service.execute(new MoveCommand('r', 1, 0)); service.execute(new SetAttributeCommand('r', 'fill', 'red')); service.undo();
   if (disabled) service.resizeCanvas(300, 200);
   return service;
 }
 function capture(service: EditorService): unknown {
-  return { xml: new SvgCodec().encode(service.getDocumentSnapshot()!), path: service.defaultSavePath, history: service.getHistoryStatus() };
+  return { xml: new SvgCodec(builtins.all('shapes')).encode(service.getDocumentSnapshot()!), path: service.defaultSavePath, history: service.getHistoryStatus() };
 }
 function branchIntact(service: EditorService, disabled: boolean): void {
   if (disabled) { assert.throws(() => service.redo(), /undo not allowed after io command/); return; }
@@ -112,7 +113,7 @@ for (const operation of ['read', 'save'] as const) {
 }
 
 test('encoding failure does not touch disk or clear history', t => {
-  const { path } = fixture(t); fs.writeFileSync(path, 'old'); const codec = new SvgCodec(); const service = seeded(new LocalFileStore(), false, codec);
+  const { path } = fixture(t); fs.writeFileSync(path, 'old'); const codec = new SvgCodec(builtins.all('shapes')); const service = seeded(new LocalFileStore(), false, codec);
   const before = capture(service); t.mock.method(codec, 'encode', () => { throw new Error('injected encoding failure'); });
   assert.throws(() => service.save(path), /injected encoding/); assert.equal(fs.readFileSync(path, 'utf8'), 'old');
   assert.deepEqual(capture(service), before); branchIntact(service, false);
@@ -129,9 +130,9 @@ test('failed SVG validation after missing-id candidates emits no result or parti
   assert.throws(() => service.read(path)); assert.deepEqual(capture(service), before); branchIntact(service, false);
 });
 test('read snapshots isolate retained decoder document and warnings', t => {
-  const codec = new SvgCodec(); const doc = new SvgDocument(); doc.insert(new RectShape('r', 1, 2, 3, 4)); const warnings = ['warning: retained'];
+  const codec = new SvgCodec(builtins.all('shapes')); const doc = new SvgDocument(); doc.insert(new RectShape('r', 1, 2, 3, 4)); const warnings = ['warning: retained'];
   t.mock.method(codec, 'decode', () => ({ document: doc, warnings }));
-  const service = new EditorService(undefined, undefined, { read: () => valid, write() {} }, codec);
+  const service = new EditorService(builtins, undefined, undefined, { read: () => valid, write() {} }, codec);
   const result = service.read('source.svg'); doc.remove('r'); warnings[0] = 'changed';
   assert.ok(service.getDocumentSnapshot()!.findById('r')); assert.deepEqual(result.warnings, ['warning: retained']);
 });
@@ -173,5 +174,5 @@ test('save observes old official state during write and performs no clone or his
   const result = service.save(path); cloneSpy.mock.restore(); historySpy.mock.restore();
   assert.equal(replaced, true); assert.match(result.summary, /^saved to /); assert.equal(service.defaultSavePath, path);
   assert.equal(service.getHistoryStatus().disabled, true); assert.equal(service.getHistoryStatus().undoCount, 0);
-  assert.equal(new SvgCodec().encode(service.getDocumentSnapshot()!), fs.readFileSync(path, 'utf8'));
+  assert.equal(new SvgCodec(builtins.all('shapes')).encode(service.getDocumentSnapshot()!), fs.readFileSync(path, 'utf8'));
 });

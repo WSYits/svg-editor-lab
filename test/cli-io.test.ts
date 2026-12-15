@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { SvgCodec } from '../src/svg/SvgCodec.js';
 function fixture(t: { after(fn: () => void): void }) {
   const directory = mkdtempSync(join(tmpdir(), 'svg-cli-io-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
-  const service = new EditorService(undefined, undefined, new LocalFileStore());
+  const service = new EditorService(builtins, undefined, undefined, new LocalFileStore());
   return { directory, service, dispatcher: new CommandDispatcher(service) };
 }
 test('Dispatcher read/save use real storage; warnings precede summary and default path works', t => {
@@ -22,7 +23,7 @@ test('Dispatcher read/save use real storage; warnings precede summary and defaul
   writeFileSync(path, '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="200"><text x="1" y="2">中文 &amp; 😀</text></svg>');
   assert.equal(d.dispatch(`read "${path}"`), `warning: assigned id text1 to unnamed <text>\nread ${path} (1 elements)`);
   d.dispatch('set text1 text ""'); assert.equal(d.dispatch('save'), `saved to ${path} (1 elements)`);
-  assert.equal(new SvgCodec().decode(readFileSync(path, 'utf8')).document.findById('text1')!.getAttribute('text'), '');
+  assert.equal(new SvgCodec(builtins.all('shapes')).decode(readFileSync(path, 'utf8')).document.findById('text1')!.getAttribute('text'), '');
   assert.equal(service.defaultSavePath, path); assert.equal(service.getHistoryStatus().disabled, true);
 });
 for (const line of ['read', 'read a b', 'save a b']) {

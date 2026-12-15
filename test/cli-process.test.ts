@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -14,8 +15,8 @@ const entry = fileURLToPath(new URL('../src/main.js', import.meta.url));
 function directory(t: { after(fn: () => void): void }): string {
   const path = fs.mkdtempSync(join(tmpdir(), 'svg-cli-process-')); t.after(() => fs.rmSync(path, { recursive: true, force: true })); return path;
 }
-function run(lines: readonly string[], newline = true) {
-  const result = spawnSync(process.execPath, [entry], { input: lines.join('\n') + (newline ? '\n' : ''), encoding: 'utf8', timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
+function run(lines: readonly string[], newline = true, args: readonly string[] = []) {
+  const result = spawnSync(process.execPath, [entry, ...args], { input: lines.join('\n') + (newline ? '\n' : ''), encoding: 'utf8', timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
   assert.equal(result.error, undefined); assert.equal(result.signal, null); assert.equal(result.status, 0); assert.equal(result.stderr, ''); return result.stdout;
 }
 function tree(doc: SvgDocument): unknown {
@@ -43,7 +44,7 @@ test('real process executes all 19 commands, six types, mixed history and persis
     'set r width 9', 'redo', 'tree', 'tree left', 'show t', `save "${first}"`, 'save', 'undo',
     'create rect aux 0 0 1 1', 'undo', `read "${join(dir, 'missing-again.svg')}"`, `save "${join(dir, 'missing-parent', 'out.svg')}"`, 'redo', 'delete aux',
     `save "${second}"`, 'canvas', 'canvas 500 350', 'save', 'init', 'save', `read "${second}"`, `read "${malformed}"`,
-    'move missing 1 0', 'undo', 'move r 0 0', 'undo', 'undo', 'redo', 'show r', `save "${final}"`]);
+    'move missing 1 0', 'undo', 'move r 0 0', 'undo', 'undo', 'redo', 'show r', `save "${final}"`], true, ['--builtins']);
   assert.equal(/^svg> /mu.test(stdout), false); assert.equal(stdout.includes('\x1b'), false); assert.equal(stdout.includes('error: error:'), false);
   for (const error of ['no document.', 'cannot read file:', 'cannot write file:', 'unknown shape type: box', 'id already exists: r', 'no such container: missing',
     'cannot ungroup top-level container: scene', 'scale factor must be positive', 'invalid number: 12abc', 'unknown attribute: onload',
@@ -53,7 +54,7 @@ test('real process executes all 19 commands, six types, mixed history and persis
   for (const syntax of ['init [w] [h]', 'read <file.svg>', 'save [file.svg]', 'canvas [w] [h]', 'create <type>', 'delete <id>',
     'move <id>', 'scale <id>', 'set <id>', 'group <newGid>', 'ungroup <gid>', 'addto <gid>', 'front <id>', 'back <id>', 'tree [id]', 'show <id>', 'help', 'undo', 'redo']) assert.ok(stdout.includes(syntax), syntax);
   assert.match(stdout, /text#t  parent=g#left/); assert.match(stdout, /canvas resized to 500x350/); assert.match(stdout, /saved to .* \(10 elements\)/);
-  const codec = new SvgCodec(); const doc = codec.decode(fs.readFileSync(final, 'utf8')).document;
+  const codec = new SvgCodec(builtins.all('shapes')); const doc = codec.decode(fs.readFileSync(final, 'utf8')).document;
   assert.deepEqual([doc.width, doc.height], [500, 350]); assert.deepEqual(doc.roots.map(node => node.id), ['scene', 'empty', 'tail']);
   assert.deepEqual(doc.findById('scene')!.children.map(node => node.id), ['left', 'right']);
   assert.deepEqual(doc.findById('left')!.children.map(node => node.id), ['c', 'r', 't']);
@@ -74,14 +75,14 @@ test('real read reports auto-id warnings once before success; invalid bytes/XML/
   assert.equal(out.match(/warning: assigned id rect1/g)?.length, 1);
   assert.ok(out.indexOf('warning: assigned id') < out.indexOf(`read ${good} (7 elements)`));
   assert.match(out, /error: invalid UTF-8 file encoding/); assert.match(out, /error: transform is not supported/);
-  const doc = new SvgCodec().decode(fs.readFileSync(saved, 'utf8')).document;
+  const doc = new SvgCodec(builtins.all('shapes')).decode(fs.readFileSync(saved, 'utf8')).document;
   assert.equal(doc.roots.length, 5); assert.ok(doc.findById('rect1')); tree(doc);
 });
 test('EOF without final newline preserves the final command and a large piped burst loses no edits', t => {
   const saved = join(directory(t), 'burst.svg');
   const out = run(['init', 'create rect r 1 2 3 4', ...Array.from({ length: 200 }, () => 'move r 1 0'), `save "${saved}"`], false);
   assert.equal(out.includes('error:'), false); assert.equal(out.match(/moved/g)?.length, 200);
-  assert.equal(new SvgCodec().decode(fs.readFileSync(saved, 'utf8')).document.findById('r')!.getAttribute('x'), 201);
+  assert.equal(new SvgCodec(builtins.all('shapes')).decode(fs.readFileSync(saved, 'utf8')).document.findById('r')!.getAttribute('x'), 201);
 });
 test('npm run cli builds and starts the actual compiled program with piped EOF', () => {
   const result = spawnSync('npm', ['run', 'cli'], { input: 'init 90 80\ncanvas\n', encoding: 'utf8', timeout: 15000 });
@@ -110,7 +111,7 @@ test('real broken stdout after save exits 1, preserves the saved file, and does 
   });
   assert.equal(sent, true); assert.equal(code, 1); assert.equal(signal, null); assert.match(err, /^terminal failure:/);
   assert.equal(err.includes('cannot write file'), false); assert.equal(fs.existsSync(sentinel), false);
-  assert.equal(new SvgCodec().decode(fs.readFileSync(path, 'utf8')).document.findById('r')!.getAttribute('x'), 1);
+  assert.equal(new SvgCodec(builtins.all('shapes')).decode(fs.readFileSync(path, 'utf8')).document.findById('r')!.getAttribute('x'), 1);
 });
 
 const python = spawnSync('python3', ['--version'], { encoding: 'utf8' });
@@ -165,3 +166,55 @@ finally:
     assert.match(report.output, /error: unknown command: unknown/); assert.match(report.output, /read <file.svg>/);
     assert.ok((report.output.match(/svg> /g)?.length ?? 0) >= 5);
   });
+
+test('configured startup keeps builtins and resolves optional plugins relative to the config', t => {
+  const dir = directory(t);
+  const config = join(dir, 'plugins.json');
+  const module = relative(dir, fileURLToPath(new URL('../../plugins/test-probe', import.meta.url)));
+  const lines = ['init', 'create g root', 'tree', 'help', 'probe'];
+  const configured = () => {
+    const result = spawnSync(process.execPath, [entry, '--config', config], {
+      input: lines.join('\n') + '\n', encoding: 'utf8', timeout: 10000,
+    });
+    assert.equal(result.status, 0);
+    return result;
+  };
+  const expected = run(lines, true, ['--builtins']);
+  assert.match(expected, /unknown command: probe/);
+  const missing = configured();
+  assert.equal(missing.stderr.trim(), 'error: invalid plugin config');
+  assert.equal(missing.stdout, expected);
+  fs.writeFileSync(config, JSON.stringify({ plugins: [{ module, enabled: false }] }));
+  const disabled = configured();
+  assert.equal(disabled.stderr, '');
+  assert.equal(disabled.stdout, expected);
+  fs.writeFileSync(config, JSON.stringify({ plugins: [{ module: './missing' }, { module, options: 'loaded' }] }));
+  const enabled = configured();
+  assert.equal(enabled.stderr.trim(), 'error: plugin not found: ./missing');
+  assert.match(enabled.stdout, /g#root/);
+  assert.match(enabled.stdout, /^probe$/mu);
+  assert.match(enabled.stdout, /loaded\n1\n$/u);
+});
+
+test('malformed plugin output and rejected asynchronous callbacks do not terminate the CLI', t => {
+  const dir = directory(t);
+  const config = join(dir, 'config.json');
+  fs.writeFileSync(config, JSON.stringify({ plugins: [{ module: './entry.mjs' }] }));
+  fs.writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: 'bad', contributes: {
+    commands: ['bad'], decorators: ['async'], attributes: ['async'],
+  } }));
+  fs.writeFileSync(join(dir, 'entry.mjs'), `export default { activate(c) {
+    c.registerCommand({ name:'bad', syntax:'bad', minArgs:0, maxArgs:0, requiresDocument:false,
+      execute(){ return {kind:'lines', value:[1]} } });
+    c.registerDecorator({ name:'async', async decorate(){ throw Error('later') } });
+    c.registerAttribute({ name:'async', handles(){return true}, async apply(){ throw Error('later') } });
+  }}`);
+  const result = spawnSync(process.execPath, [entry, '--config', config], {
+    input: 'bad\ninit\ncreate g a\nset a fill red\ntree\ncanvas\n', encoding: 'utf8', timeout: 10000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /error: invalid command result/);
+  assert.match(result.stdout, /error: .*synchronous/);
+  assert.match(result.stdout, /g#a\ncanvas 800x600\n$/);
+  assert.equal(result.stderr, 'error: tree decorator failed: async\n'.repeat(2));
+});

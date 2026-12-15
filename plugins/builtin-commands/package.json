@@ -1,0 +1,9 @@
+{
+  "name": "builtin-commands",
+  "private": true,
+  "type": "module",
+  "main": "../../dist/plugins/builtin-commands/index.js",
+  "contributes": {
+    "commands": ["init", "read", "save", "canvas", "create", "delete", "move", "scale", "set", "group", "ungroup", "addto", "front", "back", "tree", "show", "help", "undo", "redo"]
+  }
+}

@@ -1,3 +1,4 @@
+import { builtins } from './defaults.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { EditorService } from '../src/application/EditorService.js';
@@ -9,9 +10,9 @@ import { MoveCommand } from '../src/application/commands/MoveCommand.js';
 import { ScaleCommand } from '../src/application/commands/ScaleCommand.js';
 import { SetAttributeCommand } from '../src/application/commands/SetAttributeCommand.js';
 import { SvgDocument } from '../src/domain/SvgDocument.js';
-import { GroupShape } from '../src/domain/GroupShape.js';
-import { RectShape } from '../src/domain/RectShape.js';
-import { TextShape } from '../src/domain/TextShape.js';
+import { GroupShape } from '../plugins/builtin-shapes/GroupShape.js';
+import { RectShape } from '../plugins/builtin-shapes/RectShape.js';
+import { TextShape } from '../plugins/builtin-shapes/TextShape.js';
 import type { Shape } from '../src/domain/Shape.js';
 import { TreeOwnership } from '../src/domain/TreeOwnership.js';
 
@@ -50,7 +51,7 @@ function capture(service: EditorService): unknown {
 }
 
 function redoService(overflow = false): EditorService {
-  const service = new EditorService(new EditorSession(fixture(overflow), 'original.svg'));
+  const service = new EditorService(builtins, new EditorSession(fixture(overflow), 'original.svg'));
   service.execute(new MoveCommand('r', 1, 0));
   service.undo();
   return service;
@@ -66,7 +67,7 @@ function assertFailurePreservesRedo(service: EditorService, command: Command, me
 }
 
 test('continuous edits support multiple Undo/Redo and a successful new branch clears Redo', () => {
-  const service = new EditorService(new EditorSession(fixture(), 'original.svg'));
+  const service = new EditorService(builtins, new EditorSession(fixture(), 'original.svg'));
   const s0 = capture(service);
   service.execute(new MoveCommand('r', 10, 0));
   const s1 = tree(service.getDocumentSnapshot()!);
@@ -142,7 +143,7 @@ test('input document, returned document and result/status mutations cannot chang
   const input = fixture();
   const session = new EditorSession(input, 'original.svg');
   const history = new HistoryManager();
-  const service = new EditorService(session, history);
+  const service = new EditorService(builtins, session, history);
   const result = service.execute(new MoveCommand('r', 2, 3));
   const before = capture(service);
   input.remove('g');
@@ -241,7 +242,7 @@ for (const undo of [true, false]) {
 for (const condition of ['no document', 'empty', 'disabled']) {
   test(`${condition} errors precede snapshot preparation and do not execute a supplied Command`, t => {
     const history = condition === 'empty' ? new HistoryManager() : new HistoryManager().resetBoundary();
-    const service = new EditorService(condition === 'no document' ? new EditorSession() : new EditorSession(fixture()), history);
+    const service = new EditorService(builtins, condition === 'no document' ? new EditorSession() : new EditorSession(fixture()), history);
     const before = capture(service);
     const spy = t.mock.method(SvgDocument.prototype, 'clone', () => { throw new Error('must not clone'); });
     const message = condition === 'no document' ? /no document/ : condition === 'empty' ? /nothing to/ : /undo not allowed after io command/;
@@ -266,7 +267,7 @@ for (const command of [new MoveCommand('r', 0, 0), new ScaleCommand('r', 1), new
 }
 
 test('failed edit preserves disabled history, while a successful edit re-enables it', () => {
-  const service = new EditorService(new EditorSession(fixture(), 'original.svg'), new HistoryManager().resetBoundary());
+  const service = new EditorService(builtins, new EditorSession(fixture(), 'original.svg'), new HistoryManager().resetBoundary());
   const before = capture(service);
   assert.throws(() => service.execute(new MoveCommand('missing', 1, 2)), /no such shape/);
   assert.deepEqual(capture(service), before);
@@ -290,6 +291,6 @@ test('reentrant mutation is rejected instead of allowing nested publication duri
 
 test('nonempty history without a document is rejected at construction', () => {
   const history = new HistoryManager().recordEdit(fixture());
-  assert.throws(() => new EditorService(new EditorSession(), history), /requires a document/);
+  assert.throws(() => new EditorService(builtins, new EditorSession(), history), /requires a document/);
   assert.equal(history.undoCount, 1);
 });
