@@ -1,8 +1,8 @@
 # SVG Editor Lab · Phase 2 第二部分 CLI 验收
 
-2026-12-15 核验 `phase2` 的 `e0fadedbe7d4f1be812ce979ddfd9a7a6bd0196d`。本文只覆盖[任务书第二部分](../requirements/phase2.md)。下方[Phase 1 工程报告](#svg-editor-lab--phase-1-工程报告)保留 `final` 时的记录、路径与限制。
+本报告只覆盖[任务书第二部分](../requirements/phase2.md#L41-L73)。小组按三仓提交，本仓库不合并 VSCode 或 deepseek harness 成果。该安排与[任务书 §7](../requirements/phase2.md#L369-L391) 的同仓要求有差异，未见教师确认记录。架构分析与协作反思见[讨论报告](phase2/seminar-report.md)。
 
-**功能及兼容性回归通过，T8 已补齐提交级证据。** 两条演示分支从同一框架基线出发，各自用五次独立提交接入五个插件。组合根与配置分别验证，两个标签逐个接入。详见[本地提交、会话与复验命令](phase2/ocp.md)。CLI 版已合入 `main`，两条演示分支均已推送至远端，尚未创建 `p2`。
+**CLI 验收与版本**　2026 年 12 月 15 日验收的快照为 `e0fadedbe7d4f1be812ce979ddfd9a7a6bd0196d`。CLI 版 `19b0032` 合入 `main`（`895b353`），后续文档审校合并于 `9b41371`。三版生产源码一致。两条[独立演示分支](phase2/ocp.md)均已推送。截至 12 月 17 日，远端未见 `p2`。下方[Phase 1 工程报告](#svg-editor-lab--phase-1-工程报告)仅记录旧版。
 
 ## 1. 扩展点清单
 
@@ -141,7 +141,7 @@ Tree --> API : 容器约束
 |B 配置|`node dist/src/main.js --config plugins.config.json`|读取[仓库根配置](../plugins.config.json)，可换用指定 JSON 文件。现有包切换无需重新编译|
 |兼容|`node dist/src/main.js --builtins` 或 `node dist/src/main.js --config test/fixtures/plugins-disabled.json`|仅保留 builtin-shapes 和 builtin-commands。它们同样经宿主注册，保持六种图形和 19 条命令|
 
-两种方式先装配内置能力。当前可选包顺序为 stats、dir、box、类型标签、星号。以下示例仅启用 box 与类型标签，保存为根目录的独立配置后传给 `--config`。
+两种方式固定装配内置能力，配置只能禁用可选包。当前可选包顺序为 stats、dir、box、类型标签、星号。以下示例仅启用 box 与类型标签，保存为根目录的独立配置后传给 `--config`。
 
 ```json
 {
@@ -183,7 +183,7 @@ Tree --> API : 容器约束
 
 ### 测试与兼容性
 
-`npm run typecheck`、`npm run build`、`npm test` 均通过。当前 762 项通过，0 失败、0 跳过。独立导出并编译 `final` 后 716 项通过，在当前套件中逐项核对测试名称和重复次数，未发现缺失。名称核对用于检查覆盖范围，实际行为另用下列会话比较。
+[T7 验收记录](phase2/process.md#L215-L221)显示，类型检查、构建和 762 项测试通过，零失败、零跳过。独立导出并编译 `final` 后 716 项通过，按名称和出现次数核对未发现原测试缺失。实际行为另用下列会话比较。
 
 ```sh
 node --test dist/test/{stats,dir,box-plugin,box-integration,modified-star,box-label}.test.js
@@ -191,9 +191,10 @@ node --test dist/test/{extension-integration,plugin-loader,plugin-host}.test.js
 node scripts/check-phase1.mjs
 node scripts/check-box.mjs
 node scripts/check-ocp.mjs
+node scripts/check-demo.mjs
 ```
 
-以上命令适用于 zsh 或 bash，要求完整本地 Git 历史、tar 和已构建的项目。独立测试文件也可分别执行。六份插件专项共 21 项，扩展集成 4 项，加载器及宿主 11 项，均包含在全量结果内。
+以上命令适用于 zsh 或 bash，要求完整本地 Git 历史、tar 和已构建的项目。最后一项还需要两条演示分支的提交对象。独立测试文件也可分别执行。六份插件专项共 21 项，扩展集成 4 项，加载器及宿主 11 项，均包含在全量结果内。
 
 |核验范围|证据及结果|
 |---|---|
@@ -206,7 +207,7 @@ node scripts/check-ocp.mjs
 
 ### ADR 索引与过程
 
-六份决策均为 Accepted，文件内的待验证说明对应 T1 当时状态。实施、缺陷修复及实测结果按时间见[过程记录](phase2/process.md)，Git 历史与本地演示的区别见本报告第 6 节。
+六份决策均为 Accepted，分别保留 T1 取舍并附实施和验证证据。实施、缺陷修复及实测结果按时间见[过程记录](phase2/process.md)。开发提交与演示分支的差异见本报告第 6 节。
 
 |决策|实现或验证重点|
 |---|---|
@@ -222,16 +223,16 @@ node scripts/check-ocp.mjs
 [度量脚本](../scripts/metrics.mjs)从 Git 提交抽取生产源码，以 TypeScript 7.0.2 AST 计算圈复杂度。以下三份报告含完整 SHA、脚本摘要、可复算命令、逐文件职责和分类。非空行含注释，排除测试、依赖与构建产物。VSCode 单列，不纳入 CLI。
 
 - [final 到 F](../docs/metrics/framework.md) 保留首次度量。T7 仅补充新插件文件职责说明，复算 F 数值一致，历史报告保留当时脚本摘要。
-- [F 到当前提交](../docs/metrics/after-framework.md) 表明扩展成本集中在新插件，少量增量来自组合根。内核行数及复杂度不变，另有 Git 路径核验支持这一结论。
-- [final 到当前提交](../docs/metrics/current.md) 包含宿主、注册事务、契约校验和新增功能成本。实现迁移改变了文件分类，不能把全部插件行数视作净新增。当前提交仅为验收快照，待全组确定 `p2` 后须用同口径复算。
+- [F 到验收快照](../docs/metrics/after-framework.md) 表明扩展成本集中在新插件，少量增量来自组合根。内核行数及复杂度不变，另有 Git 路径核验支持这一结论。
+- [final 到验收快照](../docs/metrics/current.md) 包含宿主、注册事务、契约校验和新增功能。分类变化包含内置实现迁移。两份增量报告均止于 `e0faded`。若创建 `p2`，仍需按同一口径核对标签度量。VSCode 栏的零值仅表示本仓库未发现相应源码。
 
 ---
 
 # SVG Editor Lab — Phase 1 工程报告
 
-**GitHub 仓库地址：** https://github.com/WSYits/svg-editor-lab
+> 以下为 `final`（`31e406e`）的历史记录。文中的“当前”、复验命令及后续计划均以 Phase 1 为准。原版见[历史工程报告](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/doc/README.md)。
 
-本项目依据 [Phase 1 任务书](../requirements/phase1.md)，实现了一个基于 TypeScript 的命令行 SVG 编辑器，支持六种图形、19 个命令、嵌套分组、Undo/Redo 以及 SVG 文件读写。本报告从架构方案、AI 协作过程、一致性自查和质量保证四个方面，记录项目的设计决策、实现过程及验证结果。安装与使用说明见[项目首页](../README.md)。
+本项目依据 [Phase 1 任务书](../requirements/phase1.md)，实现了一个基于 TypeScript 的命令行 SVG 编辑器，支持六种图形、19 个命令、嵌套分组、Undo/Redo 以及 SVG 文件读写。本报告从架构方案、AI 协作过程、一致性自查和质量保证四个方面，记录项目的设计决策、实现过程及验证结果。安装与使用说明见[项目首页](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/README.md)。
 
 ## 一、架构方案
 
@@ -371,15 +372,15 @@ SVG 编辑器需要支持创建、删除、移动、缩放和分组等多种编�
 
 本项目将 SVG 格式转换、文件读写和终端交互分别放在独立模块中，避免格式解析、外部 IO 与编辑逻辑相互混杂。`SvgCodec` 负责 SVG 字符串与领域文档之间的转换，`FileStore` 负责文件持久化，CLI 则负责用户输入、命令执行和结果展示。这种划分使领域模型不需要了解 XML、文件系统或终端环境，也便于独立验证各模块的行为。
 
-[SvgCodec](../src/svg/SvgCodec.ts) 只处理 SVG 字符串与领域文档的转换，不直接访问文件。读取时先检查 XML 的合法性及支持范围，再通过 `ShapeFactory` 创建图形并构建文档树。对于缺少 id 的图形，Codec 会预先收集文档中已有的 id，再按照文档前序自动分配“标签名＋序号”，跳过可能冲突的编号。只有整个文档成功解码后，才会返回自动补 id 的警告。
+[SvgCodec](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/svg/SvgCodec.ts) 只处理 SVG 字符串与领域文档的转换，不直接访问文件。读取时先检查 XML 的合法性及支持范围，再通过 `ShapeFactory` 创建图形并构建文档树。对于缺少 id 的图形，Codec 会预先收集文档中已有的 id，再按照文档前序自动分配“标签名＋序号”，跳过可能冲突的编号。只有整个文档成功解码后，才会返回自动补 id 的警告。
 
 SVG 属性按照编辑器的处理能力分为三类：可以通过 CLI 编辑的属性、安全保留但不能通过 CLI 修改的属性，以及当前无法正确处理而需要拒绝的语义。对于第二类属性，项目通过 `PreservedAttributes` 单独保存，并在图形复制、结构编辑和历史恢复时予以保留。本阶段不追求完整支持 SVG 标准，而是明确受控子集的能力边界，避免在导入时静默丢失不支持的内容。
 
-文件操作通过 `FileStore` 接口与应用服务隔离。[LocalFileStore](../src/io/LocalFileStore.ts) 负责实际文件读写，对读取大小和 UTF-8 编码进行检查。保存时，`EditorService` 先准备文档快照、SVG 编码结果、下一会话、历史状态及执行结果，再由 `LocalFileStore` 独占创建同目录临时文件，完成写入、刷新和关闭后替换目标文件。文件成功替换后，应用层只需发布已准备好的状态，避免因后续状态构造失败而将已完成的保存误报为失败。
+文件操作通过 `FileStore` 接口与应用服务隔离。[LocalFileStore](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/io/LocalFileStore.ts) 负责实际文件读写，对读取大小和 UTF-8 编码进行检查。保存时，`EditorService` 先准备文档快照、SVG 编码结果、下一会话、历史状态及执行结果，再由 `LocalFileStore` 独占创建同目录临时文件，完成写入、刷新和关闭后替换目标文件。文件成功替换后，应用层只需发布已准备好的状态，避免因后续状态构造失败而将已完成的保存误报为失败。
 
 文件读写失败由文件层报告为异常，应用层在失败时保持正式状态不变，再由 CLI 统一呈现错误信息。这种机制能够处理常见的文件操作故障，但不构成文件系统与应用内存之间的完整事务保证。
 
-终端交互同样采用职责分离。[Repl](../src/cli/Repl.ts) 逐行接收输入，`CommandDispatcher` 负责命令解析与执行，`Presenter` 将结果格式化为文本，`Terminal` 负责实际输出。普通命令错误由 `Presenter` 添加统一的 `error:` 前缀，并允许继续交互。如果结果展示或终端传输发生故障，则最多尝试一次诊断输出，以退出码 1 结束，不重新执行已经成功的命令。正常 EOF 退出码为 0。
+终端交互同样采用职责分离。[Repl](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/cli/Repl.ts) 逐行接收输入，`CommandDispatcher` 负责命令解析与执行，`Presenter` 将结果格式化为文本，`Terminal` 负责实际输出。普通命令错误由 `Presenter` 添加统一的 `error:` 前缀，并允许继续交互。如果结果展示或终端传输发生故障，则最多尝试一次诊断输出，以退出码 1 结束，不重新执行已经成功的命令。正常 EOF 退出码为 0。
 
 在交互方式上，当标准输入和标准输出均连接到 TTY 时，终端显示 `svg>` 提示符；管道模式不显示提示符，便于通过脚本回放命令。终端输入输出可以异步进行，但具体编辑操作和文件持久化仍采用同步执行方式，以保持业务执行与展示传输的边界清晰。
 
@@ -427,7 +428,7 @@ SVG 属性按照编辑器的处理能力分为三类：可以通过 CLI 编辑�
 
 修复时比较了两种方案：一种是在每个节点上保存父引用，由节点和容器共同维护归属关系；另一种是继续使用 `TreeOwnership`，但将成员序列和归属状态集中管理，并移除能够绕过完整校验的底层修改入口。最终选择后者，因为它能够统一维护结构约束，避免多个对象分别修改同一关系，也更符合现有模块划分。仅重命名 token 或增加内部使用说明，并不能真正阻止外部调用，因此没有采用这类表面修补方式。
 
-修复提交 `49d9bd2` 移除了不安全的公开入口，将结构修改收敛到经过完整校验的操作，并补充了直接管理器调用、重复初始化、删除后重新插入、复制后插入及冲突后继续操作等回归测试。阶段性记录显示，修复后共有 102 项测试通过，其中 [tree-ownership-regression.test.ts](../test/tree-ownership-regression.test.ts) 保留了 8 项专项检查。后续的 `group`、`ungroup` 和节点重挂操作也沿用这一封装边界。
+修复提交 `49d9bd2` 移除了不安全的公开入口，将结构修改收敛到经过完整校验的操作，并补充了直接管理器调用、重复初始化、删除后重新插入、复制后插入及冲突后继续操作等回归测试。阶段性记录显示，修复后共有 102 项测试通过，其中 [tree-ownership-regression.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-ownership-regression.test.ts) 保留了 8 项专项检查。后续的 `group`、`ungroup` 和节点重挂操作也沿用这一封装边界。
 
 这一案例说明，封装不仅是将修改逻辑集中到某个类中，更重要的是保证外部调用方无法绕过对象必须维护的不变量。因此，对 AI 生成代码的审查不能只检查正常功能是否可用，还需要验证公开接口在异常调用下能否保持状态一致。
 
@@ -439,7 +440,7 @@ SVG 属性按照编辑器的处理能力分为三类：可以通过 CLI 编辑�
 
 针对失败场景，测试不仅比较操作前后的文档和历史状态，还会继续执行原有的 Redo 分支，确认失败操作没有破坏后续恢复能力。例如，测试模拟 Command 修改候选文档后抛出异常、历史快照准备失败等情况，验证正式状态不会被部分更新。此外，还保留执行过程中取得的候选文档引用，在成功提交后继续修改该引用，检查正式文档和历史快照是否受到影响。此前临时验证的“重挂→排序→再重挂→删除→跨文档插入”操作序列，也被固化为持续运行的回归测试。
 
-最终，提交 `ad4307b` 建立了通用编辑执行链路，`ba117ab` 接入创建与结构编辑 Command。相关测试见 [editor-service.test.ts](../test/editor-service.test.ts)、[structure-commands.test.ts](../test/structure-commands.test.ts) 和 [tree-sequence.test.ts](../test/tree-sequence.test.ts)，覆盖失败操作的状态隔离、复杂结构编辑的历史恢复、合法但没有实际变化的编辑，以及命令参数和文档副本的防御性复制。
+最终，提交 `ad4307b` 建立了通用编辑执行链路，`ba117ab` 接入创建与结构编辑 Command。相关测试见 [editor-service.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/editor-service.test.ts)、[structure-commands.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/structure-commands.test.ts) 和 [tree-sequence.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-sequence.test.ts)，覆盖失败操作的状态隔离、复杂结构编辑的历史恢复、合法但没有实际变化的编辑，以及命令参数和文档副本的防御性复制。
 
 这一过程说明，设计 Undo/Redo 不仅需要选择合适的历史记录机制，还需要明确编辑操作的状态边界。完整快照简化了恢复逻辑，而逐步完善的状态一致性测试，则为这一设计提供了更充分的验证依据。
 
@@ -451,7 +452,7 @@ SVG 读写模块的初版实现（`cd3ba11`）使用 saxes 解析 XML，并依�
 
 修复时没有直接更换 XML 解析器，而是检查了项目已有的 XML 1.0 字符校验逻辑。该校验能够正确处理合法代理对组成的 Unicode 字符，并拒绝孤立或顺序错误的代理码元。因此，最终选择在 SVG 解码入口的输入大小检查之后、XML 解析之前，对完整输入进行统一校验，使文本、属性、CDATA 和注释等区域都受到相同约束。
 
-独立修复提交 `bc53c8f` 增加了入口字符校验。修复后，[svg-xml-characters.test.ts](../test/svg-xml-characters.test.ts) 中的 16 项测试全部通过，完整测试数量由 569 项增加至 585 项。回归测试还确认，非法输入会在进入 XML 解析和领域文档构建之前被拒绝，而 ASCII、中文、emoji 及其他合法补充平面字符仍能够正常读写。这里检查的是 JavaScript 字符串中的 XML 1.0 字符合法性；文件层的非法 UTF-8 字节则由严格解码机制负责。
+独立修复提交 `bc53c8f` 增加了入口字符校验。修复后，[svg-xml-characters.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/svg-xml-characters.test.ts) 中的 16 项测试全部通过，完整测试数量由 569 项增加至 585 项。回归测试还确认，非法输入会在进入 XML 解析和领域文档构建之前被拒绝，而 ASCII、中文、emoji 及其他合法补充平面字符仍能够正常读写。这里检查的是 JavaScript 字符串中的 XML 1.0 字符合法性；文件层的非法 UTF-8 字节则由严格解码机制负责。
 
 这一案例说明，使用第三方解析器并不意味着各处理阶段的规则必然一致。对 AI 生成的集成代码进行审查时，除了验证单个组件的功能，还需要检查输入解析与输出编码之间的契约是否一致。
 
@@ -502,13 +503,13 @@ Git 历史保留了这一迭代过程。例如，`d90095e` 实现的初版图形
 
 | 源码 | 实际依赖及检查结果 |
 | --- | --- |
-| [ShapeFactory.ts](../src/domain/ShapeFactory.ts)、[GroupShape.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/domain/GroupShape.ts) | 仅依赖领域内部的图形类型、`Shape` 和 `TreeOwnership`，不依赖 application、cli 或文件 IO |
-| [EditorService.ts](../src/application/EditorService.ts) | 依赖 domain、`SvgCodec`、`FileStore` 接口及应用状态对象；仅引用 `Command` 抽象，不导入具体 Command 实现或 `LocalFileStore` |
-| [CreateCommand.ts](../src/application/commands/CreateCommand.ts) | 通过 `ShapeFactory` 创建图形，再调用 `SvgDocument` 接口完成插入，不维护独立的图形类型分派逻辑 |
-| [CommandDispatcher.ts](../src/cli/CommandDispatcher.ts) | 依赖应用层的服务和具体 Command，以及 CLI 自身的解析与展示类型，不直接修改领域对象 |
-| [SvgCodec.ts](../src/svg/SvgCodec.ts) | 依赖 domain 和 XML 解析库 saxes，通过 `node:module` 加载解析器，不依赖应用服务或实际文件存储 |
-| [LocalFileStore.ts](../src/io/LocalFileStore.ts)、[ConsoleTerminal.ts](../src/io/ConsoleTerminal.ts) | 依赖 Node.js 的文件、路径、流和终端相关能力，以及本模块接口，不依赖领域或应用业务模块 |
-| [main.ts](../src/main.ts) | 负责创建各模块的具体实现并建立依赖关系，不承担编辑业务或命令名分派 |
+| [ShapeFactory.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/domain/ShapeFactory.ts)、[GroupShape.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/domain/GroupShape.ts) | 仅依赖领域内部的图形类型、`Shape` 和 `TreeOwnership`，不依赖 application、cli 或文件 IO |
+| [EditorService.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/application/EditorService.ts) | 依赖 domain、`SvgCodec`、`FileStore` 接口及应用状态对象；仅引用 `Command` 抽象，不导入具体 Command 实现或 `LocalFileStore` |
+| [CreateCommand.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/application/commands/CreateCommand.ts) | 通过 `ShapeFactory` 创建图形，再调用 `SvgDocument` 接口完成插入，不维护独立的图形类型分派逻辑 |
+| [CommandDispatcher.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/cli/CommandDispatcher.ts) | 依赖应用层的服务和具体 Command，以及 CLI 自身的解析与展示类型，不直接修改领域对象 |
+| [SvgCodec.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/svg/SvgCodec.ts) | 依赖 domain 和 XML 解析库 saxes，通过 `node:module` 加载解析器，不依赖应用服务或实际文件存储 |
+| [LocalFileStore.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/io/LocalFileStore.ts)、[ConsoleTerminal.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/io/ConsoleTerminal.ts) | 依赖 Node.js 的文件、路径、流和终端相关能力，以及本模块接口，不依赖领域或应用业务模块 |
+| [main.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/main.ts) | 负责创建各模块的具体实现并建立依赖关系，不承担编辑业务或命令名分派 |
 
 从上述检查可以看出，领域模型没有直接依赖终端或文件系统，应用服务通过 `FileStore` 接口访问文件存储，SVG 格式转换也没有与实际文件读写混在一起。这与 §1.1 确定的模块职责及依赖方向保持一致。
 
@@ -522,30 +523,30 @@ Git 历史保留了这一迭代过程。例如，`d90095e` 实现的初版图形
 
 | 要求及出处 | 实现依据 | 专项测试 |
 | --- | --- | --- |
-| `init`，§3 | 创建新文档、默认画布尺寸及默认路径清除 | [document-boundaries](../test/document-boundaries.test.ts) |
-| `read`，§2/§3 | `EditorService`、`SvgCodec`、`FileStore` 协作读取；缺失 id 自动分配并返回警告 | [document-io](../test/document-io.test.ts)、[cli-io](../test/cli-io.test.ts) |
-| `save`，§3 | 显式或默认保存路径、同步文件替换及历史边界 | [file-store](../test/file-store.test.ts)、[document-io-failures](../test/document-io-failures.test.ts) |
-| `canvas`，§3 | 查询不改变历史，修改尺寸及设置相同尺寸均建立历史边界 | [document-boundaries](../test/document-boundaries.test.ts) |
-| `create`，§4.1 | 六种图形类型、必填 id、样式缺省及可选的 `in` 子句 | [creation-description](../test/creation-description.test.ts)、[command-dispatcher](../test/command-dispatcher.test.ts) |
-| `delete`，§3 | 删除叶子或完整子树，并支持历史恢复 | [structure-commands](../test/structure-commands.test.ts) |
-| `move`，§3 | 增量平移、组递归操作及数值溢出拒绝 | [geometry-commands](../test/geometry-commands.test.ts)、[leaf-shapes](../test/leaf-shapes.test.ts) |
-| `scale`，§3/§4.2 | 正有限倍率、位置与尺寸同比例变化及组递归失败恢复 | [group-shape](../test/group-shape.test.ts)、[geometry-commands](../test/geometry-commands.test.ts) |
-| `set`，§4.1 | 几何数值、文本内容和公共样式的属性白名单 | [shape-contract](../test/shape-contract.test.ts)、[command-dispatcher](../test/command-dispatcher.test.ts) |
-| `group`，§3 | 同父级及跨父级分组、文档顺序、共同祖先与非法选择检查 | [tree-grouping](../test/tree-grouping.test.ts) |
-| `ungroup`，§3/§4.2 | 只解散指定组、直接子节点原位置提升及顶层组拒绝 | [tree-ungrouping](../test/tree-ungrouping.test.ts) |
-| `addto`，§3 | 同父级与跨父级重挂、自包含及循环结构拒绝 | [tree-reparenting](../test/tree-reparenting.test.ts) |
-| `front`，§3 | 移至同级绘制顺序末尾，保留其他节点相对顺序 | [tree-order](../test/tree-order.test.ts) |
-| `back`，§3 | 移至同级绘制顺序开头，保留其他节点相对顺序 | [tree-order](../test/tree-order.test.ts) |
-| `tree`，§5.1 | 全文档或指定子树展示、节点顺序及几何属性 | [presenter](../test/presenter.test.ts)、[application-queries](../test/application-queries.test.ts) |
-| `show`，§5.2 | 图形类型、id、父级、几何属性、文字及显式样式展示 | [presenter](../test/presenter.test.ts)、[application-queries](../test/application-queries.test.ts) |
-| `help`，§3 | 根据命令注册信息列出全部 19 个命令，并提供各图形类型的创建参数说明 | [command-dispatcher](../test/command-dispatcher.test.ts) |
-| `undo`，§4.3 | 一次编辑对应一个历史单元、完整快照恢复及禁用与空栈区分 | [history-manager](../test/history-manager.test.ts)、[editor-service](../test/editor-service.test.ts) |
-| `redo`，§4.3 | 快照恢复、新编辑清空 Redo、失败编辑保留原有 Redo | [structure-commands](../test/structure-commands.test.ts)、[document-io](../test/document-io.test.ts) |
-| id / Composite，§2/§2.1 | 文档内 id 唯一且大小写敏感，叶子和容器通过统一接口接受编辑操作 | [svg-document](../test/svg-document.test.ts)、[tree-ownership-regression](../test/tree-ownership-regression.test.ts) |
-| CLI / 错误处理，§2/§4.2 | 引号与转义、中文、注释、严格数值解析、统一错误前缀及错误后继续交互 | [tokenizer](../test/tokenizer.test.ts)、[repl](../test/repl.test.ts)、[console-terminal](../test/console-terminal.test.ts) |
-| SVG / XML，§0/§2/§3 | 六种图形元素、实体与 CDATA、保留属性、资源限制及不支持语义的明确拒绝 | [svg-codec](../test/svg-codec.test.ts)、[svg-xml-characters](../test/svg-xml-characters.test.ts)、[preserved-attributes](../test/preserved-attributes.test.ts) |
+| `init`，§3 | 创建新文档、默认画布尺寸及默认路径清除 | [document-boundaries](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/document-boundaries.test.ts) |
+| `read`，§2/§3 | `EditorService`、`SvgCodec`、`FileStore` 协作读取；缺失 id 自动分配并返回警告 | [document-io](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/document-io.test.ts)、[cli-io](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/cli-io.test.ts) |
+| `save`，§3 | 显式或默认保存路径、同步文件替换及历史边界 | [file-store](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/file-store.test.ts)、[document-io-failures](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/document-io-failures.test.ts) |
+| `canvas`，§3 | 查询不改变历史，修改尺寸及设置相同尺寸均建立历史边界 | [document-boundaries](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/document-boundaries.test.ts) |
+| `create`，§4.1 | 六种图形类型、必填 id、样式缺省及可选的 `in` 子句 | [creation-description](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/creation-description.test.ts)、[command-dispatcher](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/command-dispatcher.test.ts) |
+| `delete`，§3 | 删除叶子或完整子树，并支持历史恢复 | [structure-commands](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/structure-commands.test.ts) |
+| `move`，§3 | 增量平移、组递归操作及数值溢出拒绝 | [geometry-commands](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/geometry-commands.test.ts)、[leaf-shapes](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/leaf-shapes.test.ts) |
+| `scale`，§3/§4.2 | 正有限倍率、位置与尺寸同比例变化及组递归失败恢复 | [group-shape](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/group-shape.test.ts)、[geometry-commands](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/geometry-commands.test.ts) |
+| `set`，§4.1 | 几何数值、文本内容和公共样式的属性白名单 | [shape-contract](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/shape-contract.test.ts)、[command-dispatcher](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/command-dispatcher.test.ts) |
+| `group`，§3 | 同父级及跨父级分组、文档顺序、共同祖先与非法选择检查 | [tree-grouping](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-grouping.test.ts) |
+| `ungroup`，§3/§4.2 | 只解散指定组、直接子节点原位置提升及顶层组拒绝 | [tree-ungrouping](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-ungrouping.test.ts) |
+| `addto`，§3 | 同父级与跨父级重挂、自包含及循环结构拒绝 | [tree-reparenting](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-reparenting.test.ts) |
+| `front`，§3 | 移至同级绘制顺序末尾，保留其他节点相对顺序 | [tree-order](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-order.test.ts) |
+| `back`，§3 | 移至同级绘制顺序开头，保留其他节点相对顺序 | [tree-order](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-order.test.ts) |
+| `tree`，§5.1 | 全文档或指定子树展示、节点顺序及几何属性 | [presenter](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/presenter.test.ts)、[application-queries](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/application-queries.test.ts) |
+| `show`，§5.2 | 图形类型、id、父级、几何属性、文字及显式样式展示 | [presenter](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/presenter.test.ts)、[application-queries](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/application-queries.test.ts) |
+| `help`，§3 | 根据命令注册信息列出全部 19 个命令，并提供各图形类型的创建参数说明 | [command-dispatcher](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/command-dispatcher.test.ts) |
+| `undo`，§4.3 | 一次编辑对应一个历史单元、完整快照恢复及禁用与空栈区分 | [history-manager](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/history-manager.test.ts)、[editor-service](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/editor-service.test.ts) |
+| `redo`，§4.3 | 快照恢复、新编辑清空 Redo、失败编辑保留原有 Redo | [structure-commands](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/structure-commands.test.ts)、[document-io](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/document-io.test.ts) |
+| id / Composite，§2/§2.1 | 文档内 id 唯一且大小写敏感，叶子和容器通过统一接口接受编辑操作 | [svg-document](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/svg-document.test.ts)、[tree-ownership-regression](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tree-ownership-regression.test.ts) |
+| CLI / 错误处理，§2/§4.2 | 引号与转义、中文、注释、严格数值解析、统一错误前缀及错误后继续交互 | [tokenizer](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/tokenizer.test.ts)、[repl](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/repl.test.ts)、[console-terminal](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/console-terminal.test.ts) |
+| SVG / XML，§0/§2/§3 | 六种图形元素、实体与 CDATA、保留属性、资源限制及不支持语义的明确拒绝 | [svg-codec](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/svg-codec.test.ts)、[svg-xml-characters](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/svg-xml-characters.test.ts)、[preserved-attributes](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/preserved-attributes.test.ts) |
 
-除专项测试外，[cli-process.test.ts](../test/cli-process.test.ts) 还通过编译后的真实 CLI 进程执行全部 19 个命令，覆盖六种图形、混合编辑与历史恢复、错误处理及 SVG 文件保存和读回。相关测试不仅检查命令执行结果，还验证标准输出、标准错误、进程退出状态及实际生成的 SVG 内容，从而补充模块级测试难以覆盖的端到端行为。
+除专项测试外，[cli-process.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/cli-process.test.ts) 还通过编译后的真实 CLI 进程执行全部 19 个命令，覆盖六种图形、混合编辑与历史恢复、错误处理及 SVG 文件保存和读回。相关测试不仅检查命令执行结果，还验证标准输出、标准错误、进程退出状态及实际生成的 SVG 内容，从而补充模块级测试难以覆盖的端到端行为。
 
 ### 4.2 测试层次与失败验证
 
@@ -616,7 +617,7 @@ npm run cli
 | XML 处理 | 支持文本、预定义及数字实体、CDATA 和合法 Unicode 字符；检查 XML 良构性、命名空间及字符合法性，拒绝 DTD、实体声明和不支持的处理指令 |
 | 资源限制 | 默认限制为 1 MiB UTF-8 输入/输出、10,000 个解析节点和 64 层嵌套深度（包含 SVG 根元素）；文件读取采用严格 UTF-8 解码 |
 
-可安全保留的属性与 CLI 可编辑属性分别管理。保留属性参与图形复制和历史快照，但不进入 `set` 命令的属性白名单。具体实现见 [PreservedAttributes.ts](../src/domain/PreservedAttributes.ts) 和 [ShapeFactory.ts](../src/domain/ShapeFactory.ts)。当前 `tree`、`show` 主要展示可编辑属性，其他安全保留元数据由领域模型和 SVG 编解码模块维护。
+可安全保留的属性与 CLI 可编辑属性分别管理。保留属性参与图形复制和历史快照，但不进入 `set` 命令的属性白名单。具体实现见 [PreservedAttributes.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/domain/PreservedAttributes.ts) 和 [ShapeFactory.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/src/domain/ShapeFactory.ts)。当前 `tree`、`show` 主要展示可编辑属性，其他安全保留元数据由领域模型和 SVG 编解码模块维护。
 
 需要注意，CLI 对部分样式字符串的接受范围与 SVG 编码器的受控子集并不完全相同。例如，某个 `fill` 值可以通过 CLI 设置，但如果不符合当前 SVG 颜色规则，保存时仍会被拒绝。此外，SVG 语义往返不等于 XML 文件逐字节一致。XML 解析可能规范化行尾或属性空白，因此测试主要比较图形类型、id、几何、文字、样式、保留属性、层级及顺序，而不要求重新保存后的 XML 与原文件完全相同。
 
@@ -624,10 +625,10 @@ npm run cli
 
 | 任务书示例 | 验证结果 | 对应证据 |
 | --- | --- | --- |
-| §0.1 基础 SVG XML | 支持语义往返 | [task-basic.svg](../test/fixtures/svg/task-basic.svg) |
-| §0.1 基础内联预览 | 因根元素 `style` 属性不受支持而拒绝 | [task-preview-basic.svg](../test/fixtures/svg/task-preview-basic.svg) |
-| §0.1 带 `transform` 的嵌套 SVG | 当前不支持 `transform`，明确拒绝 | [task-transform.svg](../test/fixtures/svg/task-transform.svg) |
-| §0.1 带 `transform` 的内联预览 | 首先因根元素 `style` 属性被拒绝 | [task-preview-transform.svg](../test/fixtures/svg/task-preview-transform.svg) |
-| §6 `other.svg` | 支持读取，自动补充 `rect1` 并返回警告 | [task-other.svg](../test/fixtures/svg/task-other.svg) |
-| §6 典型会话与 §6.1 版本 A | 命令执行、SVG 语义往返及历史验收记录中的实际保存和读回验证通过 | [svg-task-workflows.test.ts](../test/svg-task-workflows.test.ts)、进程测试及 §4.3 |
+| §0.1 基础 SVG XML | 支持语义往返 | [task-basic.svg](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/fixtures/svg/task-basic.svg) |
+| §0.1 基础内联预览 | 因根元素 `style` 属性不受支持而拒绝 | [task-preview-basic.svg](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/fixtures/svg/task-preview-basic.svg) |
+| §0.1 带 `transform` 的嵌套 SVG | 当前不支持 `transform`，明确拒绝 | [task-transform.svg](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/fixtures/svg/task-transform.svg) |
+| §0.1 带 `transform` 的内联预览 | 首先因根元素 `style` 属性被拒绝 | [task-preview-transform.svg](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/fixtures/svg/task-preview-transform.svg) |
+| §6 `other.svg` | 支持读取，自动补充 `rect1` 并返回警告 | [task-other.svg](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/fixtures/svg/task-other.svg) |
+| §6 典型会话与 §6.1 版本 A | 命令执行、SVG 语义往返及历史验收记录中的实际保存和读回验证通过 | [svg-task-workflows.test.ts](https://github.com/WSYits/svg-editor-lab/blob/31e406e5ca1ed965e63d6202d9ebcf3f4519854b/test/svg-task-workflows.test.ts)、进程测试及 §4.3 |
 | §4.4、§6.1 版本 B 的 `box` | 属于后续插件化阶段，Phase 1 不要求实现 | `ShapeFactory` 对未注册类型明确拒绝 |

@@ -1,18 +1,17 @@
 # SVG 编辑器讨论课备问与核对清单
 
-**仅供组内准备，不随[讨论稿](seminar-report.md)提交。** 12 月 18 日上午提交前，优先核实以下事项。代码位置以 `19b0032` 为准，旧实现单独标注 `final`。
+**组内备问材料**　讨论课正文为[《SVG 编辑器插件化重构》](seminar-report.md)。本页用于核对六章报告中的设计和证据。
 
-CLI 版 `19b0032` 已通过 [PR #1](https://github.com/WSYits/svg-editor-lab/pull/1) 合入 `main`（`895b353`）。两条 OCP 演示分支均已推送，十个提交的父子关系和文件差异已经过远程独立核验。全量测试沿用[原验收记录](process.md#L215)，远程核验未独立重跑。
+CLI 版 `19b0032` 已通过 [PR #1](https://github.com/WSYits/svg-editor-lab/pull/1) 合入 `main`（`895b353`），文档审校通过 [PR #2](https://github.com/WSYits/svg-editor-lab/pull/2) 合入（`9b41371`）。两条演示分支已推送。代码位置按 CLI 版列出，旧实现标注 `final`。测试引用[原验收记录](process.md#L215)，独立审校未重跑全量测试。
 
-## 一、需要人工确认的结论
+## 一、提交与验收边界
 
-| 待核事项 | 已有证据和建议表述 |
+| 核对项 | 已有证据和限制 |
 |---|---|
+| 仓库与标签 | 小组采用三个独立仓库，本仓库只交付 CLI。[任务书 §7](../../requirements/phase2.md#L369-L391) 要求同仓并打 `p2`，未见教师确认分仓的记录。12 月 17 日核查时远端无 `p2`。[度量](../../docs/metrics/current.md)止于 `e0faded`，与 `9b41371` 的生产源码一致。 |
 | 教师对“禁用任何插件”的理解是否包括内置包？ | [任务书 §1](../../requirements/phase2.md#L69-L71) 同时要求保留默认能力。[defaults.ts](../../src/host/defaults.ts#L7-L32) 固定装配 19 条命令与六种图形，可独立启停的是五个新增包。避免承诺任意移除内置包仍功能完整。 |
-| 示例输出是否要求逐字复现？ | [§6.1 B](../../requirements/phase1.md#L482-L517) 有具体撤销反馈，[实现](../../src/application/EditorService.ts#L207-L218) 统一输出 `undo completed`。树排版沿用旧版，只开启类型标签时最接近原示例。标题坐标按[公式](../../plugins/shape-box/BoxProvider.ts#L22-L31)计算，未测量字体。[dir](../../plugins/command-dir/DirCommand.ts#L25) 依[正文](../../requirements/phase2.md#L99-L117)用两个空格。请确认课堂如何说明这些差异。 |
-| 有无可归属到个人的额外审查记录？ | [过程 §2、§7–8、§12](process.md) 可区分智能体自查与开发者确认；[过程 §19](process.md) 记录了定稿前由第二位成员完成的源码与文档独立审校（含行号修正、跨文档状态同步及边界分析），可作为搭档评审的真实证据。 |
+| 示例输出是否要求逐字复现？ | [§6.1 B](../../requirements/phase1.md#L482-L517) 有具体撤销反馈，[实现](../../src/application/EditorService.ts#L207-L218) 统一输出 `undo completed`。树排版沿用旧版，只开启类型标签时最接近原示例。标题坐标按[公式](../../plugins/shape-box/BoxProvider.ts#L22-L31)计算，未测量字体。[dir](../../plugins/command-dir/DirCommand.ts#L25) 依[正文](../../requirements/phase2.md#L99-L117)用两个空格。讨论时区分状态恢复与文本一致性。 |
 | 现场能否复验十次接入？ | [T8](process.md#L223) 记录的是推送前的状态。现场若要运行[提交核验](../../scripts/check-demo.mjs#L8-L35)，需取得两条演示分支末端 `0e3f4bb`、`d76e023` 及历史，仅有主线压缩包不够。 |
-| 指标对应的版本是否仍适用于最终提交？ | 现有[度量](../../docs/metrics/current.md)止于 `e0faded`，与 `19b0032` 的生产源文件一致。本地仅见 `final` 标签。若另有 `p2`，需按相同口径复核后才能引用为该标签数据。 |
 
 ## 二、老师可能追问的问题
 
@@ -114,7 +113,3 @@ git show final:src/cli/CommandDispatcher.ts | sed -n '49,53p'
 ```
 
 若时间只够讲一个案例，先展示两次 box 接入差异，再打开第 7 问的失败测试，最后用第 9 问说明降级的代价。完整提交表与复验条件见 [OCP 记录](ocp.md)。
-
-## 四、合入总文档时的路径
-
-若总文档位于 `doc/README.md`，可直接链接 `phase2/seminar-report.md`。若并入正文，按原目标重新计算相对路径。两图应引用 `phase2/images/cli-before.png` 和 `phase2/images/cli-after.png`，本目录文档及 ADR 加 `phase2/` 前缀，`../transcript/` 改为 `transcript/`，仓库根目录资源由 `../../` 改为 `../`。保留行号与固定版本链接。

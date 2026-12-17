@@ -1,82 +1,78 @@
-# SVG Editor Lab — Phase 1
+# SVG 编辑器插件化重构
 
-使用 TypeScript、Node.js 和 npm 构建的命令行 SVG 编辑器。具体编辑行为由 Command 模式封装，叶子图形与分组通过 Composite 语义统一操作；Undo/Redo 使用完整文档快照恢复。
+高级软件开发技术 · 小组 Lab Phase 2 第二部分
 
-GitHub 仓库：[https://github.com/WSYits/svg-editor-lab](https://github.com/WSYits/svg-editor-lab)
+本仓库交付用 TypeScript 和 Node.js 实现的 SVG 命令行编辑器。小组将 VSCode 扩展、CLI 和 deepseek harness 插件分三个仓库提交。[任务书 §7](requirements/phase2.md#L369-L391) 原文要求同仓交付并打 `p2` 标签。分仓是小组安排，尚无教师确认记录。
 
-## 环境与安装
+## 功能与范围
 
-已验证环境为 Node.js **v26.8.1**、npm **11.19.0**；其他版本未完成同等验收。TypeScript 和 Node.js 类型声明为开发依赖，XML 解析使用 saxes；依赖版本由 `package-lock.json` 锁定。
+保留 Phase 1 的 19 条命令和六种基础图形（`rect`、`circle`、`ellipse`、`line`、`text`、`g`）。支持有序图形树、嵌套分组、几何和属性编辑、撤销与重做，以及受控 SVG 子集的文件读写。导入不支持 `transform`、CSS、脚本和外部资源。内置能力和可选插件共用注册机制。
+
+| 可选包 | 行为 |
+| --- | --- |
+| [command-stats](plugins/command-stats/) | `stats` 按树顺序统计叶子类型和容器数量 |
+| [command-dir](plugins/command-dir/) | `dir` 列出进程当前目录的直接子项，无需打开文档 |
+| [shape-box](plugins/shape-box/) | 创建带标题的复合框，`fill` 修改内部矩形，`label` 修改标题。未启用插件时可按普通组读回 |
+| [tree-box-label](plugins/tree-box-label/) | 在复合框的树行末尾追加 `(box)` |
+| [tree-star](plugins/tree-star/) | 用 `*` 标记未保存的变化及受影响的祖先节点 |
+
+每条成功编辑对应一个撤销单元。成功新建、读入、保存或调整画布尺寸会清空历史。查询和失败的编辑保留历史。插件在当前进程内运行，只加载可信代码。
+
+## 安装、构建与运行
+
+CLI 验收使用 Node.js 24.22.3 和 npm 11.19.0。在仓库根目录执行以下命令，已克隆仓库可跳过前两行。
 
 ```sh
 git clone https://github.com/WSYits/svg-editor-lab.git
 cd svg-editor-lab
 npm ci
+npm run build
+npm start
 ```
 
-## 构建、测试与启动
+`npm run cli` 可重新构建并启动。构建后也可选择以下任一入口，保留仓库中的插件目录和各包的 `package.json`。
 
-在项目根目录执行：
+| 入口 | 命令 | 选择插件的方式 |
+| --- | --- | --- |
+| A 代码装配 | `node dist/src/main.js` | 默认启动。修改 [defaults.ts](src/host/defaults.ts) 中的导入列表后重新构建 |
+| B 配置装配 | `node dist/src/main.js --config plugins.config.json` | 按[配置](plugins.config.json)顺序加载。相对模块路径从配置所在目录解析，设置 `enabled: false` 后重启即可禁用该项 |
+| 仅内置能力 | `node dist/src/main.js --builtins` | 关闭全部可选包，用于对照 Phase 1 |
 
-| 命令 | 用途 |
-| --- | --- |
-| `npm run typecheck` | 严格类型检查，不生成文件 |
-| `npm run build` | 编译源码和测试到 `dist/` |
-| `npm test` | 重新构建并运行全部自动化测试 |
-| `npm run cli` | 重新构建并启动 CLI |
-| `npm start` | 启动已有 `dist/src/main.js`，需先构建 |
+A 和仓库提供的 B 配置均启用上表五个包。两种入口都固定装配内置命令和基础图形。配置示例、选项和加载错误见[工程报告 §6](doc/README.md#6-双装配与失败处理)。
 
-TTY 交互显示 `svg>` 提示符；重定向输入或输出时不显示提示符。空行和整行 `#` 注释会跳过，普通命令错误后继续交互。输入结束正常退出，交互终端可在空行按 Ctrl-D 结束。
-
-## Phase 1 功能
-
-- 六种图形：`rect`、`circle`、`ellipse`、`line`、`text`、`g`，支持嵌套组及有序图形树。
-- 创建、删除、平移、缩放、属性设置、分组/解组、移入容器及同级绘制顺序调整；图形 id 唯一且大小写敏感。
-- `tree`、`show`、`help` 查询，真实 SVG 文件读写，缺 id 自动分配及警告。
-- 共 19 个命令：`init`、`read`、`save`、`canvas`、`create`、`delete`、`move`、`scale`、`set`、`group`、`ungroup`、`addto`、`front`、`back`、`tree`、`show`、`help`、`undo`、`redo`。
-
-成功的 `init/read/save/canvas` 修改会清空并禁用历史，下一次成功编辑后解禁；查询与失败操作不改变历史。`save` 可省略路径，使用当前默认保存路径；无默认路径时拒绝。解组只提升指定嵌套组的直接子节点，顶层组不能解散。
-
-## 使用示例
-
-执行 `npm run cli` 后，逐行输入以下命令；示例会在当前目录创建 `demo.svg`：
+在默认入口逐行输入以下命令。第一次 `tree` 可看到类型和星号，撤销后标题恢复，填充色保留。
 
 ```text
 init 640 360
-create g scene
-create g node in scene
-create rect r1 30 40 140 80 #4a90d9 in node
-create circle c1 260 80 30 red in scene
-create ellipse e1 400 80 50 25 green in scene
-create line l1 30 180 500 180 black in scene
-create text t1 30 240 "开始 & SVG" in node
-move scene 10 0
-undo
-redo
+create box n1 120 100 160 60 "开始"
+set n1 fill #f5a623
+set n1 label "处理中"
 tree
-show r1
-save demo.svg
-init
-read demo.svg
+undo
+tree
+stats
 ```
 
-`help` 显示完整语法；带空格的文本或文件路径使用双引号。保存后的 SVG 可用浏览器打开。
+输入 `help` 查看语法，在空行按 Ctrl-D 结束。也可用 `node dist/src/main.js < doc/transcript/box.txt` 回放[完整会话](doc/transcript/box.txt)，该会话会在当前目录写入或替换 `flowchart-box.svg`。
 
-## 验证与兼容性
+## 验证与版本
 
-功能版本 `21ca5dc` 已通过 Phase 1 技术验收；基线 `266b7a4` 的后续交付审计再次完成类型检查、重新构建和 **716 项自动化测试，0 失败、0 跳过**。真实 CLI 验证覆盖 19 个命令、TTY/非 TTY、错误恢复、EOF、Undo/Redo 及实际 SVG 保存读回。
+`final`（`31e406e`）是 Phase 1 兼容基线。框架基线为 `740c67a`，CLI 验收快照为 `e0faded`，当时 762 项测试通过，零失败、零跳过。CLI 版 `19b0032` 由 [PR #1](https://github.com/WSYits/svg-editor-lab/pull/1) 合入 `main`，讨论稿由 `c7f318b` 加入，搭档审校由 [PR #2](https://github.com/WSYits/svg-editor-lab/pull/2) 合入。验收快照、CLI 版和审校合并提交 `9b41371` 的生产源码一致。截至 2026 年 12 月 17 日，远端未见 `p2`，现有度量止于验收快照。
 
-人工验收通过真实 CLI 生成 640×360 SVG，在本机 headless Chrome 中打开并截图检查，六种图形、嵌套组、颜色、描边、中文/XML 特殊字符和绘制顺序符合预期。该结果只证明本机 Chrome 对实际产物的渲染，不代表所有浏览器或完整 SVG 标准兼容。
+| 命令 | 检查范围 |
+| --- | --- |
+| `npm run typecheck` | 严格类型检查 |
+| `npm test` | 重新构建并运行全部自动化测试 |
+| `node scripts/check-phase1.mjs` | 三组共 56 条命令，对照 `final` 的输出和保存文件 |
+| `node scripts/check-box.mjs` | 复合框、属性、撤销、保存与标签组合 |
+| `node scripts/check-ocp.mjs` | 原开发提交差异与两种装配的独立重放 |
+| `node scripts/check-demo.mjs` | 两条演示分支的十次接入及对应会话 |
 
-SVG 采用明确的受控子集：支持六种元素、既有几何及公共样式和白名单保留属性；不支持的 `transform`、CSS、脚本、外部资源/引用、复杂文本、未知语义、不同坐标映射及不支持单位会明确拒绝，不静默丢弃。默认 SVG 字节上限为 1 MiB，文件读取严格校验 UTF-8。
+脚本复验需先构建，并具备 Git 历史、`final` 和 tar。最后一项还需取得 [A 分支](https://github.com/WSYits/svg-editor-lab/tree/demo/cli-ocp-a) 和 [B 分支](https://github.com/WSYits/svg-editor-lab/tree/demo/cli-ocp-b) 的提交对象。仅下载主线压缩包无法复验 Git 差异。
 
-文件保存采用同步 IO 与同目录临时文件替换。新文件权限为 `0600`（受 umask 限制），覆盖时使用新 inode，不保留旧文件元数据；直接符号链接拒绝。不承诺断电持久性或跨文件系统与内存的完整事务。
+## 文档索引
 
-`box` 和插件系统属于后续阶段，未在 Phase 1 实现。
-
-## 详细设计与课程文档
-
-- [工程记录与详细设计](doc/README.md)：架构、PlantUML、Command/Composite、依赖方向、设计假设、AI 协作过程和质量保证。
-- [Phase 1 任务书](requirements/phase1.md)。
-
-Phase 1 的正式工程报告位于 [doc/README.md](doc/README.md)，包含架构设计、开发过程、一致性自查及质量保证依据。最终交付版本以 Git 仓库中的 `final` 标签为准。
+- [讨论报告](doc/phase2/seminar-report.md)与[工程报告](doc/README.md)涵盖架构图、扩展点、取舍、兼容性及示例差异。
+- [设计说明](doc/phase2/design.md)、[六份 ADR](doc/phase2/adr/)、[原开发计划](doc/phase2/plan.md)和[过程记录](doc/phase2/process.md)保留设计依据及人机协作记录。
+- [开闭原则核验](doc/phase2/ocp.md)区分开发历史与演示提交。[框架度量](docs/metrics/framework.md)、[后续接入度量](docs/metrics/after-framework.md)和[总增量](docs/metrics/current.md)均由[脚本](scripts/metrics.mjs)生成。
+- 任务书原文见 [Phase 1](requirements/phase1.md) 和 [Phase 2](requirements/phase2.md)。

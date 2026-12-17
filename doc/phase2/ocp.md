@@ -2,7 +2,7 @@
 
 ## T8 独立 Git 演示 · 2026-12-15
 
-**10 个提交通过差异核验，五个阶段的同条件 A/B 会话逐字节相同。** 两条分支均从 F `740c67a880544c78f6cd9d55ddaf0363192c98b2` 出发。插件与 `phase2` 快照 `0194e552c80e962ff7e807a16cc53691b93207fd` 的对应目录逐文件相同。原开发提交及下方 T7 证据保留。两条演示分支（`demo/cli-ocp-a`、`demo/cli-ocp-b`）均已推送至远端，复验须在已获取这两条分支 Git 对象的仓库执行。
+**10 个提交通过差异核验，五个阶段的同条件 A/B 会话逐字节相同。** 两条分支均从 F `740c67a880544c78f6cd9d55ddaf0363192c98b2` 出发。插件与 `phase2` 快照 `0194e552c80e962ff7e807a16cc53691b93207fd` 的对应目录逐文件相同。原开发提交及下方 T7 证据保留。两条演示分支（[demo/cli-ocp-a](https://github.com/WSYits/svg-editor-lab/tree/demo/cli-ocp-a)、[demo/cli-ocp-b](https://github.com/WSYits/svg-editor-lab/tree/demo/cli-ocp-b)）均已推送至远端，复验须在已获取这两条分支 Git 对象的仓库执行。
 
 - A · `demo/cli-ocp-a`。每步新增一个包，只修改 `src/host/defaults.ts`。根配置始终等于 F，使用无参启动。
 - B · `demo/cli-ocp-b`。每步新增同一个包，只修改 `plugins.config.json`。完整 src 目录始终等于 F，使用 `--config` 指向对应提交的根配置。
@@ -26,17 +26,17 @@
 
 ### 复验方法
 
-在 phase2 根目录按锁文件安装依赖后运行。脚本固定分支末端 SHA，不依赖当前检出分支的运行源码。它检查每个提交的唯一父版本、相关路径存在、新包先前不存在、全仓库差异清单及已有源码零差异。随后把各提交的实际运行文件独立导出到 dist 临时目录，逐份编译，在同一工作目录、相同初始文件和插件顺序下比较 stdout、SVG，完成后清理临时目录。
+在仓库根目录按锁文件安装依赖后运行。脚本固定分支末端 SHA，不依赖当前检出分支的运行源码。它检查每个提交的唯一父版本、相关路径存在、新包先前不存在、全仓库差异清单及已有源码零差异。随后把各提交的实际运行文件独立导出到 dist 临时目录，逐份编译，在同一工作目录、相同初始文件和插件顺序下比较 stdout、SVG，完成后清理临时目录。
 
 ```sh
-git merge-base demo/cli-ocp-a demo/cli-ocp-b
-git log --reverse --oneline 740c67a..demo/cli-ocp-a
-git log --reverse --oneline 740c67a..demo/cli-ocp-b
+git merge-base 0e3f4bb d76e023
+git log --reverse --oneline 740c67a..0e3f4bb
+git log --reverse --oneline 740c67a..d76e023
 node scripts/check-demo.mjs
-git diff --exit-code 740c67a demo/cli-ocp-b -- src
-git diff --exit-code 740c67a demo/cli-ocp-a -- src ':(exclude)src/host/defaults.ts'
-git diff --exit-code demo/cli-ocp-a demo/cli-ocp-b -- plugins
-git grep -nE 'import|require|switch' demo/cli-ocp-b -- src/host/PluginLoader.ts
+git diff --exit-code 740c67a d76e023 -- src
+git diff --exit-code 740c67a 0e3f4bb -- src ':(exclude)src/host/defaults.ts'
+git diff --exit-code 0e3f4bb d76e023 -- plugins
+git grep -nE 'import|require|switch' d76e023 -- src/host/PluginLoader.ts
 ```
 
 逐项抽查示例，替换为表内任意一对 SHA 和对应包目录即可。每次先核对完整清单，A 只允许组合根这一项修改，B 只允许根配置这一项修改。

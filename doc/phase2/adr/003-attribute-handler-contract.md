@@ -1,8 +1,8 @@
 # ADR-003：属性扩展点契约
 
-- 状态：Accepted（2026-12-14，用户确认核心行为；尚未实施或验收）
+- 状态：Accepted（2026-12-14，用户确认核心行为），已在 CLI 验收快照 `e0faded` 中实施
 - 草案日期：2026-12-14
-- 依据：P2 §3；design.md §4.3、§5.3；plan.md T1、T2A、T5。原始要求见 [Phase 1](../../../requirements/phase1.md)、[Phase 2](../../../requirements/phase2.md)；设计见 [design.md](../design.md)，实施见 [plan.md](../plan.md)。
+- 依据：P2 §3；design.md §4.3、§5.3；plan.md T1、T2A、T5。原始要求见 [Phase 1](../../../requirements/phase1.md)、[Phase 2](../../../requirements/phase2.md)；设计见 [design.md](../design.md)，原计划见 [plan.md](../plan.md)。
 
 ## 背景
 
@@ -22,15 +22,15 @@
 
 复用原有事务，避免新增重复事务层；处理器必须遵守纯匹配、同步执行及候选引用隔离契约。仅保证文档、默认路径和历史等框架状态的原子性，不保证任意外部副作用回滚。
 
-## 验证方式（计划，非结果）
+## T1 约定的验证范围
 
 - 0/1/多命中、目标不存在、非法属性、解析失败与错误优先级。
 - box fill/label 分别修改矩形/文字，一次 undo/redo 恢复各自操作。
 - 注入处理器修改一个子部件后抛错：正式文档、路径、Undo/Redo 及禁用状态不变，已有 redo 仍可用；不执行默认回退。
 - 处理器保留候选引用不能在提交后污染正式状态；原有 set 回归。
 
-## T1 确认范围与验证状态
+## 实施与验证证据
 
-先定位，再以冻结视图匹配。仅零命中执行原严格解析，多命中拒绝。处理器只访问候选目标及其子树，失败丢弃候选并保留 Redo。
+[SetAttributeCommand](../../../src/application/commands/SetAttributeCommand.ts#L20-L50) 先匹配再解析。唯一命中者只能查找候选目标和后代。[扩展集成测试](../../../test/extension-integration.test.ts#L43-L74)验证多部件修改、无匹配回退和冲突拒绝。
 
-见 [过程记录 §8](../process.md)。以上验证均待实施。
+[复合框测试](../../../test/box-integration.test.ts#L84-L117)验证 `fill`、`label` 各自可撤销和重做。处理器部分修改后抛错，文档、路径和历史保持原状，原有重做仍可执行。见 [T5 验收](../process.md#L200-L206)。

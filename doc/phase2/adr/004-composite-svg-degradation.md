@@ -1,8 +1,8 @@
 # ADR-004：复合图形与 SVG 读回降级
 
-- 状态：Accepted（2026-12-14，用户确认核心行为；尚未实施或验收）
+- 状态：Accepted（2026-12-14，用户确认核心行为），已在 CLI 验收快照 `e0faded` 中实施
 - 草案日期：2026-12-14
-- 依据：P1 §4.4、§6.1；P2 §3–4；design.md §5–6；plan.md T2B、T5。原始要求见 [Phase 1](../../../requirements/phase1.md)、[Phase 2](../../../requirements/phase2.md)；设计见 [design.md](../design.md)，实施见 [plan.md](../plan.md)。
+- 依据：P1 §4.4、§6.1；P2 §3–4；design.md §5–6；plan.md T2B、T5。原始要求见 [Phase 1](../../../requirements/phase1.md)、[Phase 2](../../../requirements/phase2.md)；设计见 [design.md](../design.md)，原计划见 [plan.md](../plan.md)。
 
 ## 背景
 
@@ -22,15 +22,15 @@ box 是有业务语义的容器，保存为标准 g 并携带 data-kind="box"。
 
 避免内核依赖 box，保留标准 SVG 视觉内容和基础编辑能力；严格拒绝能暴露损坏文件，但装插件后某些降级编辑过的文件可能无法读入。自底向上建树增加迁移风险，需保留原 ID 补全及警告顺序、XML 安全和资源约束。
 
-## 验证方式（计划，非结果）
+## T1 约定的验证范围
 
 - 创建及派生 ID 冲突、嵌套、move/scale/delete、group/addto、必要子部件保护、ungroup 错误。
 - clone、undo/redo 后真实类型、属性、结构保留；几何失败回滚。
 - 有插件往返、无插件普通 g 降级与安全元数据保留、非法结构及重复 ID 拒绝，旧文档及历史不变。
 - P1 §6.1 B 会话功能与反馈核验；P1 XML 安全及图形树回归。
 
-## T1 确认范围与验证状态
+## 实施与验证证据
 
-容器统一登记归属，保护必要直接部件，允许额外子节点。无插件降级保留标记，已识别但结构非法则拒读。优先 final 兼容和 box 功能；F 前仅在低成本复用快照栈时附加通用可选摘要，否则沿用 `undo completed` 并记录示例差异及原因。教师口径待核实。
+[BoxShape](../../../plugins/shape-box/BoxShape.ts) 保护必要直接部件并拒绝解组。[SvgCodec](../../../src/svg/SvgCodec.ts#L161-L175) 先选 Provider，再构造子树。无插件时降级为普通组，若此时删去标题再保存，重启用插件后会拒绝读入。[集成测试](../../../test/box-integration.test.ts)覆盖派生 ID 冲突、结构保护、快照、往返与损坏文件。
 
-见 [过程记录 §8](../process.md)。以上验证均待实施。
+[T5–T6 回放](../process.md#L200-L213)核对了版本 B 的 12 条命令。历史栈保留完整快照，未增加逆操作摘要。位置和标题能恢复，反馈沿用 `undo completed`，树排版和默认星号与示例有差异，未确认教师是否要求逐字一致。
