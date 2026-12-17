@@ -1,6 +1,6 @@
 # Phase 2 CLI 插件式重构 — 开发计划与验收标准
 
-- 状态：T0、T1 已完成。T2 未启动，并行开发前需与搭档核对共享签名和分工。
+- 状态：T0–T8 已完成，CLI 版 `19b0032` 已通过 PR #1 合入 `main`（`895b353`），两条 OCP 演示分支已推送；待全组整合三部分文档与代码后统一复算度量并创建 `p2`。以下计划正文保留立项时的阶段设计与退出条件作为追溯依据。
 - 范围：第二部分 CLI；VSCode 与 deepseek harness 由其他组员负责，最终由全组集成。
 - 兼容基线：`final`（`31e406e`）。任务书 `28c3cca`，设计准备 `fdea39f`，T0 记录 `ecc1492`。
 - 依据：[Phase 1](../../requirements/phase1.md)、[Phase 2](../../requirements/phase2.md) 第二部分 §1–7、[架构设计](design.md)、[协作约定](../../AGENTS.md)。原始任务书不可修改。ADR 见 [adr/](adr/)，实际过程见 [process.md](process.md)。

@@ -10,7 +10,7 @@ CLI 版 `19b0032` 已通过 [PR #1](https://github.com/WSYits/svg-editor-lab/pul
 |---|---|
 | 教师对“禁用任何插件”的理解是否包括内置包？ | [任务书 §1](../../requirements/phase2.md#L69-L71) 同时要求保留默认能力。[defaults.ts](../../src/host/defaults.ts#L7-L32) 固定装配 19 条命令与六种图形，可独立启停的是五个新增包。避免承诺任意移除内置包仍功能完整。 |
 | 示例输出是否要求逐字复现？ | [§6.1 B](../../requirements/phase1.md#L482-L517) 有具体撤销反馈，[实现](../../src/application/EditorService.ts#L207-L218) 统一输出 `undo completed`。树排版沿用旧版，只开启类型标签时最接近原示例。标题坐标按[公式](../../plugins/shape-box/BoxProvider.ts#L22-L31)计算，未测量字体。[dir](../../plugins/command-dir/DirCommand.ts#L25) 依[正文](../../requirements/phase2.md#L99-L117)用两个空格。请确认课堂如何说明这些差异。 |
-| 有无可归属到个人的额外审查记录？ | [过程 §2、§7–8、§12](process.md) 可区分智能体自查与开发者确认。[计划 §1](plan.md) 中的候选分工不能证明搭档贡献。若补充具体审查人及其发现，需另有记录。 |
+| 有无可归属到个人的额外审查记录？ | [过程 §2、§7–8、§12](process.md) 可区分智能体自查与开发者确认；[过程 §19](process.md) 记录了定稿前由第二位成员完成的源码与文档独立审校（含行号修正、跨文档状态同步及边界分析），可作为搭档评审的真实证据。 |
 | 现场能否复验十次接入？ | [T8](process.md#L223) 记录的是推送前的状态。现场若要运行[提交核验](../../scripts/check-demo.mjs#L8-L35)，需取得两条演示分支末端 `0e3f4bb`、`d76e023` 及历史，仅有主线压缩包不够。 |
 | 指标对应的版本是否仍适用于最终提交？ | 现有[度量](../../docs/metrics/current.md)止于 `e0faded`，与 `19b0032` 的生产源文件一致。本地仅见 `final` 标签。若另有 `p2`，需按相同口径复核后才能引用为该标签数据。 |
 
@@ -89,6 +89,18 @@ CLI 版 `19b0032` 已通过 [PR #1](https://github.com/WSYits/svg-editor-lab/pul
 **17. 哪项实际取舍由开发者确认？怎样检查 AI 的方案？**
 
 开发者[限定了历史摘要的改造成本](process.md#L140-L144)，优先保留原有撤销行为。最终[恢复逻辑](../../src/application/EditorService.ts#L207-L218)沿用通用反馈。审查时应分别核对位置、标题是否恢复和反馈是否符合示例，避免同源测试只验证实现已有的行为。
+
+**18. 外部命令插件能实现“批量对齐”或“克隆并编组”且只占一个 Undo 单元吗？**
+
+要分两类看。对照 [EditCommand](../../src/extensions/Command.ts#L22-L24) 与 [EditorService 第 188–193 行](../../src/application/EditorService.ts#L188-L193)，外部自定义编辑对象拿到的候选上下文只有 `findById`，可以查找多个已有图形并批量修改几何或属性（如批量对齐），整体仍是一个原子 Undo 单元；但无法直接向候选文档插入、删除或重挂节点，且 `context.edits` 返回的单条编辑请求无法在插件侧合并提交，因此像 `duplicate` 这类复合结构宏命令目前不能零修改内核实现。这是防止插件绕过 `TreeOwnership` 不变量的刻意收缩，后续可通过受控候选写门面或命令组合器扩展。
+
+**19. 手写一个普通 `<g>` 里面放了 `<rect>` 和 `<text>`，装了 `box` 插件后读入会自动变成 `box` 吗？**
+
+不会。看 [SvgCodec 第 165–167 行](../../src/svg/SvgCodec.ts#L165-L167)，解码器先拿当前元素标签和自身属性/保留元数据调用 `matchesSvg` 选定唯一 Provider，之后才递归构建子节点。因此只认显式标记 `data-kind="box"`，不做基于子节点结构的启发式猜测，避免把用户恰好画成“矩形+文字”的普通分组误劫持为受限复合图形。
+
+**20. 如果某个树标签插件在每个节点上都抛异常，输出会怎样？**
+
+看 [Presenter 第 42–54 行](../../src/cli/Presenter.ts#L42-L54)，异常捕获位于逐行收集标签的 `#tags()` 内，因此不会中断 `tree` 主输出，也不会影响其他正常标签；但当前未按单次查询做错误去重或熔断，若该插件每个节点都抛错，stderr 会逐行重复输出 `error: tree decorator failed: <name>`。后续若需抑制噪音，可在单次 `tree()` 调用内维护失败插件集合做一次熔断。
 
 ## 三、现场快速定位
 

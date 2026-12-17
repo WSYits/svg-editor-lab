@@ -34,7 +34,7 @@
 
 **装配边界**　两种方式都先固定装配 19 条内置命令和六种基础图形。五个新增包（统计、目录、box、类型标签、星号）可在启动时独立启停。A 在组合根选择延迟导入的包，B 通过[配置](../../plugins.config.json)选择。当前实现对[任务书 §1](../../requirements/phase2.md#L69-L71)中“禁用任何插件”的支持限于可选包，配置未提供关闭内置包的选项。
 
-**运行时谁依赖谁？** 内核通过四个接口调用插件对象，`src/` 中具体插件包的导入集中于 `defaults.ts`。下表区分插件可改变的行为和内核保留的控制权。
+**运行时谁依赖谁？** 内核通过四个接口调用插件对象，`src/` 中具体插件包的导入集中于 `defaults.ts`。下表区分插件可改变的行为和内核保留的控制权。换言之，四个扩展点只开放会随业务演进的变化点；跨插件的全局不变量（单次编辑原子撤销、IO 历史边界、树归属无环与唯一 ID、XML 安全校验）全部收口在内核，不对外开放覆盖。
 
 | 扩展点 | 内核在哪里交出控制权 | 内核保留的决定 |
 |---|---|---|
@@ -60,7 +60,7 @@
 
 [ADR-001](adr/001-architecture-boundaries.md) 选择增量改造。整体重写会重新承担树归属、历史和文件兼容的回归风险，仅向旧分发器追加分支又会延续固定依赖。[ADR-002](adr/002-command-shape-extensions.md) 将 CLI 请求与文档编辑分开，查询可直接返回输出，编辑返回待执行对象，读写和撤销等走文档请求。代价是分发器仍需识别结果种类，新增一种文档操作可能需要扩充协议。
 
-图形侧也避免为创建、帮助和读写各建一份目录。实际实现由 [EditorService](../../src/application/EditorService.ts#L38) 用已注册的 Provider 初始化编解码器，再复用 `codec.shapes`。这避免了不同入口认识的图形不一致，也使创建服务依赖编解码器持有的工厂。
+图形侧也避免为创建、帮助和读写各建一份目录。实际实现由 [EditorService](../../src/application/EditorService.ts#L38) 用已注册的 Provider 初始化编解码器，再复用 `codec.shapes`。这避免了不同入口认识的图形不一致，也使创建服务依赖编解码器持有的工厂。从更严格的分层看，这保留了一处轻量耦合：`ShapeFactory` 属于领域创建能力，挂在 `SvgCodec` 实例下意味着纯内存编辑也需先构造编解码器；后续若需替换格式或拆离序列化，可将 `ShapeFactory` 上提到组合根或 `EditorService` 构造，再把同一实例注入 `SvgCodec`。
 
 ### 2. 两个处理器都能改同一属性时，谁生效？
 
@@ -70,7 +70,7 @@
 
 ### 3. 没装插件和装了插件却发现文件损坏，是否应同样处理？
 
-[ADR-004](adr/004-composite-svg-degradation.md) 将领域类型、基础展示类型和 XML 标签分开。[BoxProvider](../../plugins/shape-box/BoxProvider.ts) 通过上下文创建矩形和文字，保存为带 `data-kind="box"` 的标准 `g`。解码先确定 ID，扩展匹配优先于基础匹配，同级歧义拒绝。选定 Provider 后先递归构造子节点，再交由父节点校验完整结构。
+[ADR-004](adr/004-composite-svg-degradation.md) 将领域类型、基础展示类型和 XML 标签分开。[BoxProvider](../../plugins/shape-box/BoxProvider.ts) 通过上下文创建矩形和文字，保存为带 `data-kind="box"` 的标准 `g`。解码先确定 ID，扩展匹配优先于基础匹配，同级歧义拒绝。选定 Provider 后先递归构造子节点，再交由父节点校验完整结构。因为 [matchesSvg](../../src/svg/SvgCodec.ts#L165-L167) 在子节点构建前执行，当前架构只能依据标签和父节点自身标记（`data-kind="box"`）确定性识别扩展图形，不支持仅凭子节点形态反向推断普通 `<g>` 为 `box`；这是为避免启发式误判和回溯所做的取舍。
 
 仅给普通组加标记无法保护必要部件。安装插件时，[BoxShape](../../plugins/shape-box/BoxShape.ts) 要求直接子节点包含类型正确的 `<id>-rect` 和 `<id>-label`，缺件则拒绝整次读取。未安装时可按普通组读写并保留标记，但不再保护标题。[往返测试](../../test/box-integration.test.ts#L119-L153) 展示了这一取舍的后果。降级后原样保存可恢复，删去标题再保存则无法按 box 读回。
 
@@ -84,15 +84,15 @@
 
 [ADR-006](adr/006-plugin-assembly-manifest.md) 选择逐插件暂存。以 [shape-box](../../plugins/shape-box/index.ts) 为例，若先发布图形再发现属性处理器注册失败，用户会得到能创建却不能正确改标题的对象。[注册事务](../../src/host/RegistrationTransaction.ts#L15-L40) 在同步激活后关闭注册入口，再由[清单](../../src/host/PluginManifest.ts)核对类别与名称集合，全部通过才替换注册表。[即使插件捕获了重名异常](../../test/plugin-host.test.ts#L86)，事务仍会失败。
 
-这种做法避免逐项撤销，[加载测试](../../test/plugin-loader.test.ts#L73)也验证了单个插件失败后仍可继续加载。代价是额外的声明、运行时校验和同步激活约束。与候选文档事务一样，框架能丢弃自己尚未发布的状态，无法撤销插件自行产生的外部副作用。
+这种做法避免逐项撤销，[加载测试](../../test/plugin-loader.test.ts#L73)也验证了单个插件失败后仍可继续加载。配置装配（`plugins.config.json`）通过 `package.json` 的 `contributes` 声明四类贡献；[PluginLoader](../../src/host/PluginLoader.ts#L55-L108) 先通过路径检查或临时覆写 ESM `parentURL` 完成模块定位，再动态求值，从而将「顶层模块不存在（`plugin not found`）」与「传递依赖缺失或模块求值抛错（`plugin failed to load`）」明确区分。代价是额外的声明、运行时校验和同步激活约束。与候选文档事务一样，框架能丢弃自己尚未发布的状态，无法撤销插件自行产生的外部副作用。
 
 ## 四、设计模式及效果分析
 
-**Command**　[公开 Command](../../src/extensions/Command.ts) 封装 CLI 请求。[应用层 Command](../../src/application/commands/Command.ts) 保留了原抽象类名，与[早期改名设想](design.md#L31)有区别，公开的 `EditCommand` 则是编辑请求接口。以 [MoveCommand](../../src/application/commands/MoveCommand.ts) 为例，对象保存 ID 和位移，执行时才在候选文档定位接收者并调用 `move`。调用方无需掌握几何算法。[HistoryManager](../../src/application/HistoryManager.ts) 保存文档快照，撤销不要求每个命令实现逆操作，代价是复制和保留快照。
+**Command**　[公开 Command](../../src/extensions/Command.ts) 封装 CLI 请求。[应用层 Command](../../src/application/commands/Command.ts) 保留了原抽象类名，与[早期改名设想](design.md#L36)有区别，公开的 `EditCommand` 则是编辑请求接口。以 [MoveCommand](../../src/application/commands/MoveCommand.ts) 为例，对象保存 ID 和位移，执行时才在候选文档定位接收者并调用 `move`。调用方无需掌握几何算法。[HistoryManager](../../src/application/HistoryManager.ts) 保存文档快照，撤销不要求每个命令实现逆操作，代价是复制和保留快照。
 
 **Composite**　叶子与 [ContainerShape](../../src/domain/ContainerShape.ts) 共享 `Shape` 抽象，容器把移动和缩放递归委派给子节点。普通组和 box 因而能共用同一个移动命令。结构操作则有不同的约束。[TreeOwnership](../../src/domain/TreeOwnership.ts#L175-L208) 在变更前校验受影响的子序列，并询问 `canUngroup()`，防止通过解组或重新分组抽走标题。
 
-**Adapter**　[DirCommand](../../plugins/command-dir/DirCommand.ts) 只要求 [DirectoryReader.list](../../plugins/command-dir/DirectoryReader.ts) 返回名称和类别。[NodeDirectoryAdapter](../../plugins/command-dir/NodeDirectoryAdapter.ts) 将 Node 的 `readdirSync` 和 `Dirent` 转为该接口，排序及展示交给命令。[测试](../../test/dir.test.ts) 因而能以替身验证排序，再用真实临时目录检验类型映射与失败行为。
+**Adapter**　[DirCommand](../../plugins/command-dir/DirCommand.ts)（Client）只要求 [DirectoryReader.list](../../plugins/command-dir/DirectoryReader.ts)（Target）返回名称和类别。[NodeDirectoryAdapter](../../plugins/command-dir/NodeDirectoryAdapter.ts)（Adapter）将 Node 的 `readdirSync` 和 `Dirent`（Adaptee）转为该接口，排序及展示交给命令。[测试](../../test/dir.test.ts) 因而能以替身验证排序，再用真实临时目录检验类型映射与失败行为。
 
 **Decorator 的适用边界**　经典装饰器持有同接口的被包装对象并逐层委派。这里 [BoxTypeLabel](../../plugins/tree-box-label/BoxTypeLabel.ts) 和星号插件都只返回后缀，由 `Presenter` 统一拼接。它们具有附加展示行为的效果，结构上属于有序回调。好处是可[独立启停和交换顺序](../../test/box-label.test.ts)，限制是无法借此改写基础行或控制整棵树的遍历。
 
@@ -136,11 +136,12 @@ ChatGPT 辅助任务分析、架构讨论、阶段规划和远程 Git 核验，C
 - **用已有代码检查建议。** [C03](process.md#L54-L58) 记录了智能体自查时发现的遗漏。若只在编辑命令内部增加属性处理器，旧 CLI 仍会提前拒绝新属性。修正后的契约规定先匹配再解析。[集成测试](../../test/extension-integration.test.ts#L43) 分别验证了新增属性与改写既有属性语义。这个案例说明，审查接口时要沿输入路径一直查到首次可能拒绝请求的位置。
 - **先用反例检验框架，再接入正式插件。** T3 在 F 之前复现了[嵌套克隆丢失类型](../../test/container-provider.test.ts#L112)和[非法输出中断会话](../../test/cli-process.test.ts#L199)等问题。前者促使[快照复制](../../src/domain/SvgDocument.ts#L71)递归检查类型、顺序和元数据，后者促使分发器在展示前检查结果。分阶段验收使这些修正计入框架成本。
 - **提前设计证据。** T7 的独立重放可以验证可行性，却无法改变原提交同时修改两处装配的事实。T8 才补齐独立提交。以后可在确认契约时同步约定每步允许改动的路径、反例和比较基准，减少事后重建证据的工作。
+- **引入搭档独立审校对抗同源盲区。** 定稿前由第二位成员独立对照任务书、`final` 及 `main` 源码复核讨论稿与关联文档，修正了 `design.md` 引用行号和部分文档中演示分支推送状态的过时表述，并补充识别出外部自定义 `EditCommand` 的结构宏命令边界、`SvgCodec` 标记驱动识别时序及 `codec.shapes` 的轻量依赖债。这验证了实现者之外的第二视角有助于发现同源生成阶段容易略过的接口与文档边界。
 
 协作中，AI 生成代码和测试的速度可能超过开发者理解跨模块行为的速度。若实现和测试断言都来自同一智能体对需求的理解，二者可能同时遗漏需求。例如，只断言 A/B 输出相同，两边的通用撤销反馈就能同时通过，掩盖与示例的差异。更可靠的做法是让开发者先说明失败后哪些状态必须不变，再由独立审查者从任务书和旧版行为推导反例。远程查验 Git 可以验证改动范围，行为正确性仍需另行验证。
 
 ## 七、总结与局限性
 
-本次设计在五个可选包上验证了四类预期变化。最有价值的边界是由插件定义图形和属性的含义，由内核统一维护树、历史与提交规则。对于未纳入现有契约的变化，仍需重新评估改动范围。
+本次设计在五个可选包上验证了四类预期变化。最有价值的边界是由插件定义图形和属性的含义，由内核统一维护树、历史与提交规则。对于未纳入现有契约的变化，仍需重新评估改动范围。例如，外部命令插件返回的自定义 [EditCommand](../../src/extensions/Command.ts#L22-L24) 在 [EditorService](../../src/application/EditorService.ts#L188-L193) 中仅获授 `{ findById }` 候选查询权限：它能把多图形的属性或几何批量编辑封装为单个撤销单元，却无法绕过 `TreeOwnership` 直接增删或重挂节点，因此暂不支持在一个撤销单元内组合多步结构变更（如 `duplicate` 克隆插入或“对齐并编组”）。未来若需结构宏命令，需要内核补充受控的候选文档写门面或编辑命令组合器。
 
 当前插件以可信代码在进程内运行，注册回滚不能提供安全隔离。全量快照和树比较也有时间与内存成本，现有度量无法说明大文档下的响应速度。后续宜先按节点数、嵌套深度和历史长度测量编辑、撤销与树查询，再决定是否引入结构共享或增量比较。若开放第三方插件，还需另行设计权限与隔离机制。
