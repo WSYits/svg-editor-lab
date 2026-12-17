@@ -57,7 +57,9 @@ stats
 
 ## 验证与版本
 
-`final`（`31e406e`）是 Phase 1 兼容基线。框架基线为 `740c67a`，CLI 验收快照为 `e0faded`，当时 762 项测试通过，零失败、零跳过。CLI 版 `19b0032` 由 [PR #1](https://github.com/WSYits/svg-editor-lab/pull/1) 合入 `main`，讨论稿由 `c7f318b` 加入，搭档审校由 [PR #2](https://github.com/WSYits/svg-editor-lab/pull/2) 合入。验收快照、CLI 版和审校合并提交 `9b41371` 的生产源码一致。截至 2026 年 12 月 17 日，远端未见 `p2`，现有度量止于验收快照。
+`final`（`31e406e`）是 Phase 1 兼容基线。框架基线为 `740c67a`，CLI 验收快照为 `e0faded`，当时 762 项测试通过，零失败、零跳过。CLI 版 `19b0032` 由 [PR #1](https://github.com/WSYits/svg-editor-lab/pull/1) 合入 `main`，讨论稿由 `c7f318b` 加入，搭档审校由 [PR #2](https://github.com/WSYits/svg-editor-lab/pull/2) 合入。验收快照、CLI 版和审校合并提交 `9b41371` 的生产源码一致。最终交付版本以 `p2` 标签为准。
+
+[最终交付候选度量报告](docs/metrics/final-delivery.md)比较 `final` 与 `3c1dd49`，统计内容与验收快照一致。打标后运行 `node scripts/metrics.mjs final p2`，核对第 6 行起的统计内容与候选报告是否一致。
 
 | 命令 | 检查范围 |
 | --- | --- |
@@ -74,5 +76,5 @@ stats
 
 - [讨论报告](doc/phase2/seminar-report.md)与[工程报告](doc/README.md)涵盖架构图、扩展点、取舍、兼容性及示例差异。
 - [设计说明](doc/phase2/design.md)、[六份 ADR](doc/phase2/adr/)、[原开发计划](doc/phase2/plan.md)和[过程记录](doc/phase2/process.md)保留设计依据及人机协作记录。
-- [开闭原则核验](doc/phase2/ocp.md)区分开发历史与演示提交。[框架度量](docs/metrics/framework.md)、[后续接入度量](docs/metrics/after-framework.md)和[总增量](docs/metrics/current.md)均由[脚本](scripts/metrics.mjs)生成。
+- [开闭原则核验](doc/phase2/ocp.md)区分开发历史与演示提交。[框架度量](docs/metrics/framework.md)、[后续接入度量](docs/metrics/after-framework.md)和[验收快照总增量](docs/metrics/current.md)均由[脚本](scripts/metrics.mjs)生成。
 - 任务书原文见 [Phase 1](requirements/phase1.md) 和 [Phase 2](requirements/phase2.md)。

@@ -2,7 +2,7 @@
 
 - 建立日期：2026-12-14（课程所在地日期）
 - 范围：Phase 2 第二部分 CLI 插件式重构；不代替其他组员的 VSCode / deepseek harness 实践记录。
-- 交付状态（2026-12-17）　CLI 开发与验收 T0–T8 已完成。`19b0032` 经 PR #1 合入 `main`（`895b353`），搭档文档审校经 PR #2 合入（`9b41371`）。三部分分仓提交，本仓库只交付 CLI。任务书 §7 要求同仓，未见教师确认分仓的记录。远端未见 `p2`。
+- 交付状态（2026-12-17）　CLI 开发与验收 T0–T8 已完成。`19b0032` 经 PR #1 合入 `main`（`895b353`），搭档文档审校经 PR #2 合入（`9b41371`）。三部分分仓提交，本仓库只交付 CLI。任务书 §7 要求同仓，未见教师确认分仓的记录。最终交付版本以 `p2` 标签为准。
 - 依据：[Phase 1 任务书](../../requirements/phase1.md)、[Phase 2 任务书](../../requirements/phase2.md)、[Phase 1 工程报告](../README.md#svg-editor-lab--phase-1-工程报告)、[协作约定](../../AGENTS.md)、[设计草案](design.md)、[开发计划](plan.md)、[ADR](adr/)。
 
 本文按时间保留各阶段的操作、AI 提议、人工确认和当时尚未解决的问题。§1、§2、§5–§19 中的进度描述以记录时点为准，当前进度见 §3。准备阶段的人工操作依据开发者提供的终端输出，早期源码分析依据云端 ChatGPT 经 GitHub 读取的 `final` 文件。
@@ -29,7 +29,7 @@
 | `28c3cca` | Phase 2 原始任务书独立提交 | 当时由终端输出确认，现已包含在 `main` 历史中 |
 | 设计文档提交 | AGENTS、design、plan、ADR、process | 本地 Git 已核实 `fdea39f` |
 | 框架基线 F | 四个扩展点及回归、首次度量完成 | 已确认普通提交 `740c67a`（见 §12） |
-| `p2` | 任务书要求的交付标签 | 12 月 17 日检查本地与远端均未见，现有度量止于 `e0faded` |
+| `p2` | 最终交付标签 | 打标后运行 `node scripts/metrics.mjs final p2`，与[候选报告](../../docs/metrics/final-delivery.md)核对统计内容，见 §20 |
 
 准备阶段尚无分支推送与搭档参与的证据。后续主线合并见本文开头，独立审校与演示分支状态见 §19。
 
@@ -218,13 +218,13 @@
 - Node 24.22.3、npm 11.19.0，`npm run typecheck`、`npm run build`、`npm test` 均成功。当前 762 项通过，0 失败、0 跳过。另逐文件运行 stats、dir、box-plugin、box-integration、modified-star、box-label 共 21 项，extension-integration 4 项，plugin-loader 和 plugin-host 共 11 项，全部通过。临时导出 final 独立编译，716 项通过，按名称及出现次数核对无缺失。
 - `node scripts/check-phase1.mjs`、`node scripts/check-box.mjs` 通过。禁用可选插件时基础会话与 final 逐字节一致；第 6.1 节 B 按相同插件集合比较 A/B 一致，保留第 15、16 节所述 Undo、排版和标签差异。命令会话见[输入](../transcript/commands.txt)，固定目录及输出摘要见[历史核验](ocp.md)。
 - `node scripts/check-ocp.mjs` 检查每个提交的父版本、真实路径、差异及新包清单，并分别从父版本重放 A/B。四次接入均保持内核、渲染器、加载器与既有插件不变。历史中四次都同时修改了组合根和配置，两个标签同一次接入。不能据独立重放认定已有方式 B 或逐标签独立提交。未改写历史。
-- `scripts/metrics.mjs` 仅细化插件职责，沿用原统计规则。复算 final 至 F，除脚本摘要外与留存报告一致。[final 至候选](../../docs/metrics/current.md)、[F 至候选](../../docs/metrics/after-framework.md)与 OCP 报告重跑均逐字节一致。未修改业务代码、测试或其他小组内容。尚无 `p2`，最终标签度量及提交级证据待处理。
+- `scripts/metrics.mjs` 仅细化插件职责，沿用原统计规则。复算 final 至 F，除脚本摘要外与留存报告一致。[final 至候选](../../docs/metrics/current.md)、[F 至候选](../../docs/metrics/after-framework.md)与 OCP 报告重跑均逐字节一致。未修改业务代码、测试或其他小组内容。T7 当时仅度量至验收快照，独立提交证据见 §18，交付候选度量见 §20。
 
 ## 18. T8 本地独立演示与依赖图（2026-12-15）
 
 - 从 `phase2` 的 `0194e55` 开始，经用户授权，从 F 分别建立 `demo/cli-ocp-a` 和 `demo/cli-ocp-b`，各五个独立提交。按 stats、dir、box、类型标签、星号顺序接入，全部插件文件取自已验收版本。原分支历史保留。T8 本地核验时两条演示分支尚未合并或推送，后续推送情况见 §19。
 - [核验报告](ocp.md)记录十个 SHA 与复验命令。`node scripts/check-demo.mjs` 两次核验一致，真实提交分别构建，A 仅新增包并修改组合根，B 仅新增包并修改配置，各阶段输出与保存文件逐字节一致。弥补 T7 仅有重放证据的限制。远程复验需要取得这两条分支的 Git 对象。
-- 使用 PlantUML 1.2025.4 与 Smetana 在本地渲染并检查[重构前](images/cli-before.png)、[重构后](images/cli-after.png)两图。已回到 phase2。类型检查、构建、762 项测试和 Phase 1 三组兼容会话均通过。未改业务实现，未创建 p2。
+- 使用 PlantUML 1.2025.4 与 Smetana 在本地渲染并检查[重构前](images/cli-before.png)、[重构后](images/cli-after.png)两图。已回到 phase2。类型检查、构建、762 项测试和 Phase 1 三组兼容会话均通过。该阶段未修改业务实现或创建标签。
 
 ## 19. 讨论稿定稿前搭档独立审校（2026-12-17）
 
@@ -233,3 +233,7 @@
 - 跨文档同步：确认远端已存在 `demo/cli-ocp-a`（`0e3f4bb`）和 `demo/cli-ocp-b`（`d76e023`），同步更新 `doc/README.md`、`ocp.md`、`plan.md` 与本文件顶部/§3 进度表中的过时状态表述，保留各历史小节原貌。
 - 补充的独立设计分析：在正式讨论稿及 [seminar-review.md](seminar-review.md)（新增 Q18–Q20）中补充阐明四点内容——（1）内核收口全局不变量、扩展点仅开放变化点的边界原则；（2）外部自定义 `EditCommand` 仅获授 `{ findById }` 导致的“结构宏命令”演进边界；（3）`SvgCodec` 在子节点构造前执行 `matchesSvg` 形成的“显式标记驱动识别”权衡，以及 `EditorService` 经 `codec.shapes` 复用工厂的轻量耦合债；（4）`PluginLoader` 先定位后求值的故障区分与 `Adapter` 四角色显式标注。
 - 验证与限制：本轮为纯文档审校与修改，未修改生产源码与测试，未重新运行自动化测试套件；完整差异经 `git diff` 核对仅限 `doc/` 目录。
+
+## 20. 最终交付候选度量（2026-12-17）
+
+开发者在 `main` 的 `3c1dd49` 上执行 `node scripts/metrics.mjs final HEAD > /tmp/svg-p2-metrics.md`。脚本输出原样保存为[候选报告](../../docs/metrics/final-delivery.md)。与[验收快照度量](../../docs/metrics/current.md)相比，第 6 行起无差异。两次统计的终点提交和 Node.js 版本不同，均保留原始报告头。标签复算与候选版本核对是打标后的独立步骤。

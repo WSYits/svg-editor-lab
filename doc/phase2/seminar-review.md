@@ -8,7 +8,7 @@ CLI 版 `19b0032` 已通过 [PR #1](https://github.com/WSYits/svg-editor-lab/pul
 
 | 核对项 | 已有证据和限制 |
 |---|---|
-| 仓库与标签 | 小组采用三个独立仓库，本仓库只交付 CLI。[任务书 §7](../../requirements/phase2.md#L369-L391) 要求同仓并打 `p2`，未见教师确认分仓的记录。12 月 17 日核查时远端无 `p2`。[度量](../../docs/metrics/current.md)止于 `e0faded`，与 `9b41371` 的生产源码一致。 |
+| 仓库与标签 | 小组采用三个独立仓库，本仓库只交付 CLI。[任务书 §7](../../requirements/phase2.md#L369-L391) 要求同仓并打 `p2`，未见教师确认分仓的记录。最终交付版本以 `p2` 标签为准。打标后须对照[候选版本度量](../../docs/metrics/final-delivery.md)核对统计内容。 |
 | 教师对“禁用任何插件”的理解是否包括内置包？ | [任务书 §1](../../requirements/phase2.md#L69-L71) 同时要求保留默认能力。[defaults.ts](../../src/host/defaults.ts#L7-L32) 固定装配 19 条命令与六种图形，可独立启停的是五个新增包。避免承诺任意移除内置包仍功能完整。 |
 | 示例输出是否要求逐字复现？ | [§6.1 B](../../requirements/phase1.md#L482-L517) 有具体撤销反馈，[实现](../../src/application/EditorService.ts#L207-L218) 统一输出 `undo completed`。树排版沿用旧版，只开启类型标签时最接近原示例。标题坐标按[公式](../../plugins/shape-box/BoxProvider.ts#L22-L31)计算，未测量字体。[dir](../../plugins/command-dir/DirCommand.ts#L25) 依[正文](../../requirements/phase2.md#L99-L117)用两个空格。讨论时区分状态恢复与文本一致性。 |
 | 现场能否复验十次接入？ | [T8](process.md#L223) 记录的是推送前的状态。现场若要运行[提交核验](../../scripts/check-demo.mjs#L8-L35)，需取得两条演示分支末端 `0e3f4bb`、`d76e023` 及历史，仅有主线压缩包不够。 |
@@ -103,12 +103,12 @@ CLI 版 `19b0032` 已通过 [PR #1](https://github.com/WSYits/svg-editor-lab/pul
 
 ## 三、现场快速定位
 
-以下只读命令可在仓库根目录执行。前两条展示同一 box 包的两种接入差异，第三条核对度量终点，最后一条查看旧版前置校验。
+以下只读命令可在仓库根目录执行。前两条展示同一 box 包的两种接入差异，第三条核对验收快照与交付候选版本的生产源码，最后一条查看旧版前置校验。
 
 ```sh
 git diff --name-status 04aef81^ 04aef81
 git diff --name-status 49dbe85^ 49dbe85
-git diff --exit-code e0faded 19b0032 -- src plugins
+git diff --exit-code e0faded 3c1dd49 -- src plugins
 git show final:src/cli/CommandDispatcher.ts | sed -n '49,53p'
 ```
 

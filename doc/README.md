@@ -2,7 +2,7 @@
 
 本报告只覆盖[任务书第二部分](../requirements/phase2.md#L41-L73)。小组按三仓提交，本仓库不合并 VSCode 或 deepseek harness 成果。该安排与[任务书 §7](../requirements/phase2.md#L369-L391) 的同仓要求有差异，未见教师确认记录。架构分析与协作反思见[讨论报告](phase2/seminar-report.md)。
 
-**CLI 验收与版本**　2026 年 12 月 15 日验收的快照为 `e0fadedbe7d4f1be812ce979ddfd9a7a6bd0196d`。CLI 版 `19b0032` 合入 `main`（`895b353`），后续文档审校合并于 `9b41371`。三版生产源码一致。两条[独立演示分支](phase2/ocp.md)均已推送。截至 12 月 17 日，远端未见 `p2`。下方[Phase 1 工程报告](#svg-editor-lab--phase-1-工程报告)仅记录旧版。
+**CLI 验收与版本**　2026 年 12 月 15 日验收的快照为 `e0fadedbe7d4f1be812ce979ddfd9a7a6bd0196d`。CLI 版 `19b0032` 合入 `main`（`895b353`），后续文档审校合并于 `9b41371`。三版生产源码一致。两条[独立演示分支](phase2/ocp.md)均已推送。最终交付版本以 `p2` 标签为准。下方[Phase 1 工程报告](#svg-editor-lab--phase-1-工程报告)仅记录旧版。
 
 ## 1. 扩展点清单
 
@@ -220,11 +220,14 @@ node scripts/check-demo.mjs
 
 ### Git 度量
 
-[度量脚本](../scripts/metrics.mjs)从 Git 提交抽取生产源码，以 TypeScript 7.0.2 AST 计算圈复杂度。以下三份报告含完整 SHA、脚本摘要、可复算命令、逐文件职责和分类。非空行含注释，排除测试、依赖与构建产物。VSCode 单列，不纳入 CLI。
+[度量脚本](../scripts/metrics.mjs)从 Git 提交抽取生产源码，以 TypeScript 7.0.2 AST 计算圈复杂度。以下四份报告含完整 SHA、脚本摘要、可复算命令、逐文件职责和分类。非空行含注释，排除测试、依赖与构建产物。VSCode 单列，不纳入 CLI。
 
 - [final 到 F](../docs/metrics/framework.md) 保留首次度量。T7 仅补充新插件文件职责说明，复算 F 数值一致，历史报告保留当时脚本摘要。
 - [F 到验收快照](../docs/metrics/after-framework.md) 表明扩展成本集中在新插件，少量增量来自组合根。内核行数及复杂度不变，另有 Git 路径核验支持这一结论。
-- [final 到验收快照](../docs/metrics/current.md) 包含宿主、注册事务、契约校验和新增功能。分类变化包含内置实现迁移。两份增量报告均止于 `e0faded`。若创建 `p2`，仍需按同一口径核对标签度量。VSCode 栏的零值仅表示本仓库未发现相应源码。
+- [final 到验收快照](../docs/metrics/current.md) 包含宿主、注册事务、契约校验和新增功能。分类变化包含内置实现迁移。VSCode 栏的零值仅表示本仓库未发现相应源码。
+- [final 到最终交付候选版本](../docs/metrics/final-delivery.md) 以 `3c1dd49` 为终点。该提交与 `e0faded` 的 `src/` 和 `plugins/` 一致，两份报告从第 6 行起逐字节相同。
+
+打标后运行 `node scripts/metrics.mjs final p2`。报告头中的提交标识和运行环境可能不同，需核对第 6 行起的统计口径、文件清单、行数与圈复杂度是否与候选报告一致。
 
 ---
 
